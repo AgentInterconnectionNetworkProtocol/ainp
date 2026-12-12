@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ainp.example/schemas/candidate.schema.json",
+  "title": "Candidate",
+  "type": "object",
+  "required": [
+    "card",
+    "score"
+  ],
+  "properties": {
+    "card": {
+      "$ref": "card.schema.json"
+    },
+    "score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "reasons": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "string",
+        "maxLength": 200,
+        "minLength": 1,
+        "pattern": "\\S"
+      }
+    }
+  }
+}

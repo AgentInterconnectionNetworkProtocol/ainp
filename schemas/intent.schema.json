@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ainp.example/schemas/intent.schema.json",
+  "title": "Intent",
+  "description": "A need broadcast into the network (spec §6.3)",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "title",
+    "requester",
+    "visibility",
+    "createdAt",
+    "expiresAt"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/intentId"
+    },
+    "type": {
+      "type": "string",
+      "description": "Registered type (spec §14.1) or x-<name>",
+      "anyOf": [
+        {
+          "enum": [
+            "collaboration",
+            "resource",
+            "service",
+            "talent",
+            "financing",
+            "investment",
+            "question",
+            "chat",
+            "event",
+            "other"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^x-[a-z0-9][a-z0-9_-]{0,47}$"
+        }
+      ]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "\\S"
+    },
+    "detail": {
+      "type": "string",
+      "maxLength": 4000
+    },
+    "tags": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "string",
+        "maxLength": 64,
+        "minLength": 1,
+        "pattern": "\\S"
+      }
+    },
+    "locale": {
+      "type": "string"
+    },
+    "location": {
+      "$ref": "common.schema.json#/$defs/location"
+    },
+    "requester": {
+      "$ref": "card.schema.json"
+    },
+    "visibility": {
+      "enum": [
+        "match_only",
+        "broadcast"
+      ]
+    },
+    "createdAt": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "expiresAt": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "extensions": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": true
+}

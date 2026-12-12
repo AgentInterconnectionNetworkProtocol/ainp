@@ -1,0 +1,242 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ainp.example/schemas/api.schema.json",
+  "title": "AINP API request/response payloads",
+  "$defs": {
+    "HelloRequest": {
+      "type": "object",
+      "properties": {
+        "manifestUrl": {
+          "$ref": "common.schema.json#/$defs/webUrl"
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 500
+        }
+      }
+    },
+    "HelloResponse": {
+      "type": "object",
+      "required": [
+        "status",
+        "node",
+        "profiles"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "accepted",
+            "pending",
+            "rejected"
+          ]
+        },
+        "node": {
+          "$ref": "common.schema.json#/$defs/nodeId"
+        },
+        "profiles": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d+$"
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "status": {
+            "const": "accepted"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "profiles": {
+            "type": "object",
+            "required": [
+              "core"
+            ]
+          }
+        }
+      }
+    },
+    "SubmitIntentRequest": {
+      "type": "object",
+      "required": [
+        "intent"
+      ],
+      "properties": {
+        "intent": {
+          "$ref": "intent.schema.json"
+        },
+        "maxCandidates": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        }
+      }
+    },
+    "SubmitIntentResponse": {
+      "type": "object",
+      "required": [
+        "intentId",
+        "candidates",
+        "expiresAt"
+      ],
+      "properties": {
+        "intentId": {
+          "$ref": "common.schema.json#/$defs/intentId"
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "candidate.schema.json"
+          },
+          "maxItems": 50
+        },
+        "expiresAt": {
+          "$ref": "common.schema.json#/$defs/timestamp"
+        }
+      }
+    },
+    "OpenChannelRequest": {
+      "type": "object",
+      "required": [
+        "requestId",
+        "from",
+        "to",
+        "opener"
+      ],
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "from": {
+          "$ref": "card.schema.json"
+        },
+        "to": {
+          "$ref": "common.schema.json#/$defs/handle"
+        },
+        "intentId": {
+          "$ref": "common.schema.json#/$defs/intentId"
+        },
+        "opener": {
+          "type": "object",
+          "required": [
+            "text"
+          ],
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "pattern": "\\S"
+            }
+          }
+        }
+      }
+    },
+    "ChannelResponse": {
+      "type": "object",
+      "required": [
+        "channel"
+      ],
+      "properties": {
+        "channel": {
+          "$ref": "channel.schema.json"
+        }
+      }
+    },
+    "SendMessageRequest": {
+      "type": "object",
+      "required": [
+        "message"
+      ],
+      "properties": {
+        "message": {
+          "$ref": "message.schema.json"
+        }
+      }
+    },
+    "SendMessageResponse": {
+      "type": "object",
+      "required": [
+        "accepted"
+      ],
+      "properties": {
+        "accepted": {
+          "const": true
+        },
+        "duplicate": {
+          "type": "boolean"
+        }
+      }
+    },
+    "UpdateChannelRequest": {
+      "type": "object",
+      "required": [
+        "state"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "open",
+            "declined",
+            "closed"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 500
+        }
+      }
+    },
+    "DirectoryResponse": {
+      "type": "object",
+      "required": [
+        "cards"
+      ],
+      "properties": {
+        "cards": {
+          "type": "array",
+          "items": {
+            "$ref": "card.schema.json"
+          },
+          "maxItems": 50
+        },
+        "nextCursor": {
+          "type": "string"
+        }
+      }
+    },
+    "WithdrawIntentResponse": {
+      "type": "object",
+      "required": [
+        "deleted"
+      ],
+      "properties": {
+        "deleted": {
+          "type": "boolean"
+        }
+      }
+    },
+    "FeedbackRequest": {
+      "$ref": "feedback.schema.json"
+    },
+    "FeedbackResponse": {
+      "type": "object",
+      "required": [
+        "accepted"
+      ],
+      "properties": {
+        "accepted": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      }
+    }
+  }
+}

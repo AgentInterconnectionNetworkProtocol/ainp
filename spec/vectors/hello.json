@@ -1,0 +1,16 @@
+{
+  "input": {
+    "version": "0.1",
+    "method": "POST",
+    "pathAndQuery": "/ainp/v1/hello",
+    "receiver": "https://host.example",
+    "sender": "https://origin.example",
+    "timestamp": 1796818141,
+    "nonce": "3q2-7wAAAAAAAAAAAAAAAA",
+    "body": "{\"manifestUrl\":\"https://origin.example/.well-known/ainp.json\",\"message\":\"你好，申请互联\"}"
+  },
+  "bodyDigest": "c-f-TCDIC1s7oHSOb-MVNUaePqb_uyWvRLYYJxrqVfk",
+  "signingString": "AINP/0.1\nPOST\n/ainp/v1/hello\nhttps://host.example\nhttps://origin.example\n1796818141\n3q2-7wAAAAAAAAAAAAAAAA\nc-f-TCDIC1s7oHSOb-MVNUaePqb_uyWvRLYYJxrqVfk",
+  "publicKey": "T5fdlHKd-9vAIuYXpx3MPyy-z6aDNCDrFQjdxbB38sQ",
+  "signature": "t7PLg7I-vLOUFGB7YYfET7Mer7G72tqukKGS9arvbmXPcY_Ud7_KqztG4PrPec9DbjdzQUcypxFWUxqyhLY4Cw"
+}

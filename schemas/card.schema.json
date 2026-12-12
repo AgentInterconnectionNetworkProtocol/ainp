@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ainp.example/schemas/card.schema.json",
+  "title": "Card",
+  "description": "Selected public member fields without direct contact details (spec §6.2)",
+  "type": "object",
+  "required": [
+    "handle",
+    "displayName"
+  ],
+  "properties": {
+    "handle": {
+      "$ref": "common.schema.json#/$defs/handle"
+    },
+    "displayName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "\\S"
+    },
+    "avatarUrl": {
+      "pattern": "^https://",
+      "$ref": "common.schema.json#/$defs/webUrl"
+    },
+    "headline": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "bio": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "roles": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "string",
+        "maxLength": 64,
+        "minLength": 1,
+        "pattern": "\\S"
+      }
+    },
+    "tags": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "string",
+        "maxLength": 64,
+        "minLength": 1,
+        "pattern": "\\S"
+      }
+    },
+    "canOffer": {
+      "type": "string",
+      "maxLength": 2000,
+      "description": "What this member can provide — the matching axis"
+    },
+    "seeking": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "location": {
+      "$ref": "common.schema.json#/$defs/location"
+    },
+    "languages": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      }
+    },
+    "profileUrl": {
+      "$ref": "common.schema.json#/$defs/webUrl"
+    },
+    "verified": {
+      "type": "object",
+      "properties": {
+        "phone": {
+          "type": "boolean"
+        },
+        "identity": {
+          "type": "boolean"
+        },
+        "organization": {
+          "type": "string"
+        }
+      }
+    },
+    "updatedAt": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  },
+  "additionalProperties": true
+}

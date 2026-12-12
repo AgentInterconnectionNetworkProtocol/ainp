@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ainp.example/schemas/message.schema.json",
+  "title": "Message",
+  "type": "object",
+  "required": [
+    "id",
+    "channelId",
+    "from",
+    "text",
+    "sentAt"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "\\S"
+    },
+    "channelId": {
+      "$ref": "common.schema.json#/$defs/channelId"
+    },
+    "from": {
+      "$ref": "common.schema.json#/$defs/handle"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000,
+      "pattern": "\\S"
+    },
+    "sentAt": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  }
+}

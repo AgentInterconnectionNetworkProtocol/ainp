@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ainp.example/schemas/channel.schema.json",
+  "title": "Channel",
+  "description": "Relayed conversation between an origin member and a host member (spec §6.5)",
+  "type": "object",
+  "required": [
+    "id",
+    "host",
+    "origin",
+    "from",
+    "to",
+    "state",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/channelId"
+    },
+    "host": {
+      "$ref": "common.schema.json#/$defs/nodeId"
+    },
+    "origin": {
+      "$ref": "common.schema.json#/$defs/nodeId"
+    },
+    "from": {
+      "$ref": "card.schema.json"
+    },
+    "to": {
+      "$ref": "common.schema.json#/$defs/handle"
+    },
+    "intentId": {
+      "$ref": "common.schema.json#/$defs/intentId"
+    },
+    "state": {
+      "enum": [
+        "pending",
+        "open",
+        "declined",
+        "closed"
+      ]
+    },
+    "createdAt": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "updatedAt": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  }
+}

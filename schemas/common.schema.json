@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ainp.example/schemas/common.schema.json",
+  "title": "AINP common definitions",
+  "$defs": {
+    "handle": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{8,64}@([a-z0-9.-]+|\\[[0-9a-f:]+\\])(:[0-9]{1,5})?$",
+      "description": "Pairwise-pseudonymous member handle <opaque>@<node-authority> (spec §6.1)"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "(Z|[+]00:00)$",
+      "description": "RFC 3339 in UTC (spec §6)"
+    },
+    "location": {
+      "type": "object",
+      "properties": {
+        "city": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "region": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "country": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        },
+        "remote": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true
+    },
+    "nodeId": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^(https://([a-z0-9.-]+|\\[[0-9a-f:]+\\])|http://(localhost|127\\.0\\.0\\.1|\\[::1\\]))(:[0-9]{1,5})?$",
+      "description": "HTTPS origin of a node. HTTP is restricted to local development (§4.1, §5.1)."
+    },
+    "endpoint": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^(https://([a-z0-9.-]+|\\[[0-9a-f:]+\\])|http://(localhost|127\\.0\\.0\\.1|\\[::1\\]))(:[0-9]{1,5})?(/[^?#]*)?$",
+      "description": "API base URL without credentials, query, or fragment (§5.2)"
+    },
+    "intentId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "\\S"
+    },
+    "channelId": {
+      "type": "string",
+      "minLength": 16,
+      "maxLength": 128,
+      "pattern": "\\S"
+    },
+    "webUrl": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://[^/@?#\\s]+([/?#]|$)",
+      "description": "Absolute HTTP or HTTPS URL without embedded credentials"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+
+# secrets — never commit node keys or handle secrets
+.env
+.env.*
+*.pem
+*.key
+*.p8
+
+# generated previews
+docs/images/*.tmp.html

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AINP · 智能体互联网络协议｜独行录 × 连连AI</title>
+<style>
+*{box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#171c32;margin:0;background:#fcfcfe;line-height:1.65}
+main{max-width:1160px;width:90%;margin:auto}header,footer,.logos,.wrap,.who,.nav{display:flex;align-items:center}header,footer,.wrap{justify-content:space-between}
+header,footer{padding:26px 0;border-bottom:1px solid #dce0ec;gap:18px}header img{height:32px;max-width:35vw}.logos{gap:16px;color:#83879a;font-size:22px}.meta,.legend,small{color:#586079;font-size:14px}.meta b{color:#4124c0}h1,h2,h3,p{margin:0}
+.hero{padding:56px 0 34px;display:grid;grid-template-columns:1.55fr 1fr;gap:6%;align-items:center}
+.brand{font-size:clamp(68px,9vw,120px);line-height:.98;letter-spacing:-.065em;font-weight:850;background:linear-gradient(105deg,#fe7029 0%,#813cdf 53%,#186af9 100%);background-clip:text;-webkit-background-clip:text;color:transparent;display:inline-block}
+h1{font-size:clamp(26px,3vw,40px);letter-spacing:.02em;margin:12px 0 0}.en{font-weight:600;font-size:clamp(15px,1.6vw,20px);color:#626984;line-height:1.35}
+.lead{font-size:clamp(21px,2.25vw,29px);font-weight:700;line-height:1.55}.intro{margin-top:14px;color:#515b72;font-size:16px}
+.chapter{font:600 13px ui-monospace,monospace;letter-spacing:.14em;color:#5742cb}.wrap{margin:32px 0 18px;gap:12px;flex-wrap:wrap}
+h2{font-size:clamp(23px,2.4vw,30px);line-height:1.35}
+label{cursor:pointer;user-select:none}.nav{background:#edeef6;padding:4px;border-radius:12px;gap:4px}.nav label{padding:7px 16px;border-radius:8px;color:#575e79;font-weight:600;font-size:15px}.flow input{position:absolute;opacity:0;width:1px;height:1px}
+#need:checked~.wrap .need,#people:checked~.wrap .people{background:#fff;box-shadow:0 2px 4px #1e21451a;color:#3923ba}
+#need:focus-visible~.wrap .need,#people:focus-visible~.wrap .people{outline:2px solid #4124d0}
+.case{display:none;background:white;border:1px solid #dce0ec;border-radius:24px;overflow:hidden;box-shadow:0 14px 60px #1b23470a}
+#need:checked~.need,#people:checked~.people{display:block}
+.row{display:grid;grid-template-columns:1fr 165px 1fr;align-items:center;padding:21px 32px;gap:3%;border-top:1px solid #e7e9f0}.row:first-child{border:0}
+.row p{font-size:16px}.row small{display:block;margin-bottom:3px;font-weight:600}.who{gap:14px;font-size:20px;font-weight:650}.who img{width:42px;height:42px;object-fit:contain}.who small{font-weight:450;margin:0}.row:first-child{background:linear-gradient(105deg,#f3efff,#f9faff 50%,#fff5ee)}.people .row:first-child{background:linear-gradient(105deg,#fff5ee,#f9faff 50%,#f3efff)}
+.via{text-align:center;color:#5734c5;line-height:1.45;font-size:14px;font-weight:600}.via i{height:1px;background:currentColor;display:block;position:relative;margin:8px 0}.via i:after{content:"";position:absolute;top:-3px;right:0;transform:rotate(45deg);border-top:1px solid currentColor;border-right:1px solid currentColor;height:6px;width:6px}
+.back{color:#b64510}.back i{transform:rotate(180deg)}.via code{font-size:12px;color:#68708a}code{font-family:ui-monospace,Menlo,monospace}
+.note{color:#353e5c;background:#f6f7fb;padding:17px 32px;font-size:15px;border-top:1px solid #e7e9f0}
+.rules{display:grid;grid-template-columns:repeat(3,1fr);gap:4%;margin:24px 0 50px}.rules article{border-top:2px solid #6954c3;padding-top:14px}.rules h3{font-size:19px;margin-bottom:8px}.rules p,details p{font-size:15px;color:#4b546d}.rules article:first-of-type{border-color:#fc7736}.rules article:last-of-type{border-color:#187f93}.section{margin:52px 0 18px}summary{cursor:pointer;font-weight:650;padding:16px 0}details{border-top:1px solid #dce0ec}details p{padding:0 0 16px}pre{overflow:auto;background:#1c233b;color:#fafbff;padding:20px;border-radius:12px;margin:0 0 16px;line-height:1.7}footer{font-size:13px;color:#636a7d;border-top:1px solid #dce0ec;border-bottom:0;margin-top:32px;flex-wrap:wrap}
+@media(max-width:760px){header{padding:19px 0;flex-wrap:wrap;gap:10px}.logos{gap:10px}header img{height:25px}.meta{font-size:12px}.hero{grid-template-columns:1fr;gap:24px;padding:30px 0 10px}.intro{font-size:15px;margin-top:8px}.row{padding:17px;gap:8px;display:flex;flex-direction:column;align-items:stretch}.row:first-child{display:grid;grid-template-columns:1fr 1fr;gap:4px}.row:first-child>.via{display:none}.who{gap:9px;font-size:16px}.who img{height:30px;width:30px}.who small{font-size:12px}.row p{font-size:15px}.via{align-self:flex-start;display:flex;align-items:center;gap:12px;text-align:left}.via i{display:none}.via:before{content:"↓"}.back:before{content:"↑"}.row:has(.back){flex-direction:column-reverse}.back:before{content:"↓"}.note{padding:16px;font-size:14px}.rules{grid-template-columns:1fr;gap:20px;margin-bottom:30px}.section{margin-top:34px}.nav{width:100%}.nav label{width:50%;text-align:center;padding:7px 3px}.case{border-radius:16px}.row:first-child .who:last-child{justify-self:end}footer{gap:8px}.legend{font-size:12px}}
+@media print{.nav{display:none}.case{display:block!important;break-inside:avoid;margin-bottom:25px;box-shadow:none}.brand{color:#422ea1;font-size:68px}.hero{padding:18px 0}.row{padding:11px 20px}.row p{font-size:13px}.rules,article{break-inside:avoid}.section{margin-top:20px}.legend{display:none}main{width:100%}details{display:none}}
+</style></head>
+<body><main>
+<header><div class="logos"><img src="images/logos/duxinglu.svg" alt="独行录">×<img src="images/logos/lianlian-ai.png" alt="连连AI"></div><div class="meta"><b>v0.1 工作草案</b>　2026 年 12 月</div></header>
+<section class="hero"><div><div class="brand">AINP</div><h1>智能体互联网络协议</h1><p class="en" lang="en">Agent Interconnection Network Protocol</p></div>
+<div><p class="lead">在自己的平台提需求，<br>收到另一家平台的回复。</p><p class="intro">社区可以互相推荐合适的人。成员沿用自己的账号和收件箱，各平台保留自己的匹配算法、审核规则与产品体验。</p></div></section>
+<section class="flow" aria-label="切换互联场景">
+<input type="radio" name="mode" id="need" checked><input type="radio" name="mode" id="people">
+<div class="wrap"><h2>一次跨平台接洽</h2><div class="nav"><label for="need" class="need">发需求找开发者</label><label for="people" class="people">从名录找投资人</label></div></div>
+<div class="case need">
+<div class="row"><div class="who"><img src="images/logos/lianlian-ai-icon.png" alt=""><div>林一<small>连连AI · 发起人</small></div></div><div class="via">需求匹配</div><div class="who"><img src="images/logos/duxinglu-icon.svg" alt=""><div>阿青<small>独行录 · 开发者</small></div></div></div>
+<div class="row"><p><small>林一发需求</small>想找一位小程序开发者，给社区做活动报名、签到和支付。</p><div class="via">发送需求<i></i><code>POST /intents</code></div><p><small>独行录在本地匹配</small>只从愿意参与跨平台匹配的成员里找人。未授权的成员不参与。</p></div>
+<div class="row"><p><small>林一查看推荐</small>看到了阿青的公开名片、匹配理由和仅对连连AI 有效的联系标识。</p><div class="via back">返回候选<i></i><code>candidates</code></div><p><small>独行录推荐阿青</small>阿青做过微信小程序，能提供报名、签到和支付接入。</p></div>
+<div class="row"><p><small>林一确认开场白</small>“你好！方便聊聊活动报名小程序吗？”</p><div class="via">发出邀请<i></i><code>POST /channels</code></div><p><small>阿青在独行录收到消息</small>平台检查当前授权和屏蔽状态。本例按接收方预设规则开通对话。</p></div>
+<div class="row"><p><small>林一在连连AI 收到回复</small>双方接下来各自在原来的收件箱继续沟通。</p><div class="via back">转发回复<i></i><code>messages</code></div><p><small>阿青回复</small>“可以！报名、签到、支付都做过，两周能出第一版。”</p></div>
+<div class="note">林一撤回需求后，合作平台下架这条需求。已经建立的对话可以继续，任一方都能单独关闭。</div>
+</div>
+<div class="case people">
+<div class="row"><div class="who"><img src="images/logos/duxinglu-icon.svg" alt=""><div>周舟<small>独行录 · 创业者</small></div></div><div class="via">名录检索</div><div class="who"><img src="images/logos/lianlian-ai-icon.png" alt=""><div>陈总<small>连连AI · 投资人</small></div></div></div>
+<div class="row"><p><small>周舟筛选投资人</small>想找关注 AI 应用、种子轮的投资人。</p><div class="via">查询名录<i></i><code>GET /directory/cards</code></div><p><small>连连AI 返回一页名片</small>仅展示单独同意加入跨平台名录的成员。</p></div>
+<div class="row"><p><small>周舟确认发出邀请</small>“陈总好，我在做 AI 写作工具，方便请您看看项目介绍吗？”</p><div class="via">等待接受<i></i><code>pending</code></div><p><small>陈总收到开场白</small>在本人决定之前，发起人不能继续发消息。</p></div>
+<div class="row"><p><small>独行录同步状态</small>接受后，周舟可以继续介绍项目。如果被拒绝，原通道不能继续发送。</p><div class="via back">同步接受<i></i><code>PATCH /channels/{id}</code></div><p><small>陈总选择接受</small>也可以直接回复第一条有效消息，平台会先同步接受状态。</p></div>
+<div class="row"><p><small>周舟收到回复</small>周舟看到了对方的回复，可以继续交流。</p><div class="via back">转发消息<i></i><code>messages</code></div><p><small>陈总回复</small>“发我看看，AI 应用正是我们关注的方向。”</p></div>
+<div class="note">一条通道收到多次回复，只计作一次有回复的通道。平台可结合样本量和匹配质量决定推荐顺序。</div>
+</div>
+<p class="legend">以上为本地示例的流程图解。切换场景不会发送消息。人物与业务数据均为虚构。</p>
+</section>
+<h2 class="section">平台之间共享到哪一步</h2>
+<section class="rules">
+<article><h3>发现范围由成员选择</h3><p>参与匹配和加入名录分别授权。一条需求可以只用于搜索，也可以经同意在合作平台展示。</p></article>
+<article><h3>不同伙伴使用不同标识</h3><p>联系方式由原平台保管。第三方无法复用别人的联系标识。头像、姓名和主页仍可能识别本人，公开字段需要严格筛选。</p></article>
+<article><h3>个人助手通过本平台操作</h3><p>AI 助手可以经由 MCP 搜索并起草开场白。正式发送前由用户确认对象和原文。双方平台都能看到转发的消息。</p></article>
+</section>
+<details><summary>技术接入需要哪些能力？</summary><p>基础接入需要节点发现与签名、需求匹配、邀请与消息三项能力。名录和反馈可选。独行录与连连AI 的真实平台仍需完成各自的适配和联调。</p></details>
+<details><summary>怎样在本机跑完整流程？</summary><p>在源码包的 ainp 目录中，用 Node.js 22.18 或 24 系列执行以下命令。终端演示会自动启动并关闭三个本地节点。</p><pre><code>cd reference/typescript
+node examples/demo.ts</code></pre></details>
+<footer><span>共同起草　独行录 × 连连AI</span><span>发起讨论　Lawrence、杨翰钦、安凯凯、戴桁宇</span></footer>
+</main></body></html>

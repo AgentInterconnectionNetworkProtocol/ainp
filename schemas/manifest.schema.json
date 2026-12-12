@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ainp.example/schemas/manifest.schema.json",
+  "title": "Node manifest",
+  "description": "Served at /.well-known/ainp.json (spec §5.2)",
+  "type": "object",
+  "required": [
+    "ainp",
+    "node",
+    "name",
+    "endpoint",
+    "profiles",
+    "keys",
+    "policy",
+    "updatedAt"
+  ],
+  "properties": {
+    "ainp": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+$"
+    },
+    "node": {
+      "$ref": "common.schema.json#/$defs/nodeId"
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "homepage": {
+      "$ref": "common.schema.json#/$defs/webUrl"
+    },
+    "logo": {
+      "$ref": "common.schema.json#/$defs/webUrl"
+    },
+    "endpoint": {
+      "$ref": "common.schema.json#/$defs/endpoint"
+    },
+    "profiles": {
+      "type": "object",
+      "required": [
+        "core"
+      ],
+      "properties": {
+        "core": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+$"
+        },
+        "intent": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+$"
+        },
+        "channel": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+$"
+        },
+        "directory": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+$"
+        },
+        "feedback": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+$"
+        }
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^\\d+\\.\\d+$"
+      }
+    },
+    "keys": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "alg",
+          "publicKey"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "alg": {
+            "const": "Ed25519"
+          },
+          "publicKey": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$",
+            "description": "Raw 32-byte Ed25519 public key, base64url without padding"
+          },
+          "notAfter": {
+            "$ref": "common.schema.json#/$defs/timestamp"
+          }
+        }
+      }
+    },
+    "intentTypes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      }
+    },
+    "locales": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      }
+    },
+    "policy": {
+      "type": "object",
+      "required": [
+        "peering",
+        "maxCandidatesPerIntent",
+        "channelAcceptance"
+      ],
+      "properties": {
+        "peering": {
+          "enum": [
+            "open",
+            "allowlist"
+          ]
+        },
+        "maxCandidatesPerIntent": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "channelAcceptance": {
+          "enum": [
+            "auto",
+            "member_consent"
+          ]
+        },
+        "termsUrl": {
+          "$ref": "common.schema.json#/$defs/webUrl"
+        }
+      }
+    },
+    "contact": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email"
+        },
+        "url": {
+          "$ref": "common.schema.json#/$defs/webUrl"
+        }
+      }
+    },
+    "updatedAt": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  }
+}

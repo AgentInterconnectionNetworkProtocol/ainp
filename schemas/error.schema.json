@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ainp.example/schemas/error.schema.json",
+  "title": "Error body",
+  "description": "Body of every non-2xx response (spec §5.5)",
+  "type": "object",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "object",
+      "required": [
+        "code",
+        "message",
+        "retryable"
+      ],
+      "properties": {
+        "code": {
+          "anyOf": [
+            {
+              "enum": [
+                "bad_request",
+                "unauthenticated",
+                "peer_not_allowed",
+                "content_rejected",
+                "not_found",
+                "handle_unknown",
+                "conflict",
+                "channel_not_open",
+                "member_unavailable",
+                "unsupported_version",
+                "rate_limited",
+                "quota_exceeded",
+                "internal",
+                "unsupported_profile"
+              ]
+            },
+            {
+              "type": "string",
+              "pattern": "^x-"
+            }
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "retryAfter": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "title"
+            ],
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
