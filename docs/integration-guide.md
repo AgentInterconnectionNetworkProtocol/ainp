@@ -177,6 +177,8 @@ These mappings describe a proposed pilot. A platform homepage or existing MCP se
 
 Use `https://agent-me.cn` as the proposed node ID. Forward `/.well-known/ainp.json` from that origin and preserve the signed path under `https://agent-me.cn/api/ainp/v1`. The member-facing MCP service at `https://agent-me.cn/mcp` is separate. The pilot uses isolated test origins and synthetic rows.
 
+The [in-memory adapter](../reference/typescript/examples/pilot/agentme.ts) models a single approved partner. Run `node examples/pilot-interop.ts --local` from `reference/typescript` to exercise both roles. The invoking application calls `syncLocal` after an acknowledged local operation. Remote requests, messages and state updates arrive via `PlatformAdapter` callbacks. No Prisma client or external database is required.
+
 | Local data | AINP projection |
 |---|---|
 | `users.id = user_card_profiles.user_id` | Require cross-platform opt-in. Map `display_name`, an approved public HTTPS `avatar_url` and `bio` to `displayName`, `avatarUrl` and `bio`. Local user IDs never become handles. |

@@ -16,10 +16,13 @@
 ```bash
 cd reference/typescript
 node examples/demo.ts
+node examples/pilot-interop.ts --local
 node --test --test-concurrency=1 "test/**/*.test.ts"
 ```
 
 程序在本机临时启动独行录、AgentMe（连连AI）和只实现基础能力的 OPC 圈。看到阿青的回复后，再看周舟联系投资人陈总的过程。陈总接受之前，周舟只能发一条开场白。演示最后撤回原需求，两端已经建立的对话仍然保留。
+
+第二条命令单独运行 [Stage 1 双向验收](docs/pilot.zh-CN.md)。双方都按白名单接入，邀请需本人同意。脚本只用合成数据，输出 JSON 报告，并在检查失败时返回非零退出码。
 
 ## 两种找人方式
 

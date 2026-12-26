@@ -59,7 +59,20 @@ AgentMe（连连AI）拟用 `https://agent-me.cn` 作为节点标识。接入时
 
 ## Stage 1　AINP Basic 基础验收
 
-按 [Roadmap Phase 1](../ROADMAP.md) 配置 `profiles: ['core', 'intent', 'channel']`。双方采用 `allowlist` 与 `member_consent`。三节点演示另外启用了可选能力，独行录演示节点也使用了自动接受。在 `reference/typescript` 下运行 `node --test --test-name-pattern="pilot Stage 1" test/profiles.test.ts` 可单独验证双方采用试点配置的流程。
+按 [Roadmap Phase 1](../ROADMAP.md) 配置 `profiles: ['core', 'intent', 'channel']`。双方采用 `allowlist` 与 `member_consent`。三节点演示另外启用了可选能力，独行录演示节点也使用了自动接受。
+
+### 本机双向验收
+
+从仓库根目录运行以下命令。`--local` 会忽略已有远端配置，脚本只监听 `127.0.0.1` 的临时端口，退出时关闭所有监听。未设置节点地址时直接运行 `npm run --silent pilot` 也会进入本机模式。
+
+```bash
+cd reference/typescript
+npm run --silent pilot -- --local
+```
+
+[AgentMe 适配器](../reference/typescript/examples/pilot/agentme.ts)用内存模拟数据库的相关列和唯一索引。[独行录模拟端](../reference/typescript/examples/pilot/fixtures.ts)使用公开名片结构和关键词匹配。另起一个对照节点检查未准入时的拒绝响应，以及准入后能否复用其他节点的联系标识。脚本不连接真实平台、数据库或模型。
+
+JSON 报告中 `mode=local` 表示本机模拟，`checks` 逐项记录结果，`metrics` 给出两端计数。每个方向安排一场正常回复、一场拒绝和一场接受与关闭交叉的会话，因此预期是三场中一场收到回复。候选数累计每次提交返回的人次，包括更新同一条需求的结果。`privateMarkerHits` 检查的是合成样本中预埋的私有字段与值，不能据此推断所有自由文本都不会泄露。失败时 `ok=false` 且进程返回非零退出码。
 
 每一项都要看收件箱和发送方的实际结果。邀请被服务接收、写入收件箱、送达设备和用户已读是四个不同状态。v0.1 的 `202` 只说明对方节点接受了消息。
 
@@ -73,6 +86,32 @@ AgentMe（连连AI）拟用 `https://agent-me.cn` 作为节点标识。接入时
 | 重复提交与暂时失败 | 丢回执后用同一 `requestId` 或 `messageId` 和原文重试。收件箱中每条只出现一次，回复率只记一次 |
 | 隔离与降级 | 第三个节点无法复用别人的联系标识。MCP 隐藏名录工具，直接调用返回 `unsupported_profile` 并提示使用 `ainp_find_people` |
 | 本地统计 | 记录候选数、发起通道数、收到回复的通道数和本地确认的成交数。回复率为收到回复的通道数除以发起通道数，无样本时显示暂无数据 |
+
+### 远端测试节点的基础互通
+
+双方先交换专用测试节点的 HTTPS 源站、API 根路径、公钥标识和放行的测试账号。只允许合成成员参与匹配。本方应将测试根域的 `/.well-known/ainp.json` 与 `/api/ainp/v1/*` 原样转发至 `127.0.0.1:7102`。保留 HTTP 方法、路径、查询串、签名头和正文，禁用重定向与清单缓存。对端须将本方测试源站加入白名单，并允许本方从外部访问两边的清单。
+
+以下变量仅作示例，`.example` 需换为双方约定的测试地址。`AINP_PEER_URL` 同时指定唯一允许的对端。对端 API 默认使用该源站下的 `/ainp/v1`，跨域或其他路径必须明确配置 `AINP_PEER_ENDPOINT`。脚本拒绝双方已知的官网、API 和 MCP 正式域名。测试环境仍须自行限制网络出口。
+
+```bash
+# 在 reference/typescript 下运行。用子 shell 避免配置影响后面的本地命令。
+(
+  export AINP_NODE_URL=https://home.example
+  export AINP_PEER_URL=https://partner.example
+  export AINP_PEER_ENDPOINT=https://api.partner.example/ainp/v1
+  export AINP_PORT=7102
+  export AINP_KEY_ID=pilot-1
+  export AINP_KEY_FILE="$HOME/.config/ainp/pilot-ed25519.pem"
+  # AINP_HANDLE_SECRET 由测试环境注入，独立随机值，至少 32 个字符。
+  npm run --silent pilot
+)
+```
+
+`AINP_KEY_FILE` 指向仓库外的 Ed25519 私钥文件（PKCS#8 PEM），仅运行账号可读。复跑时保持签名密钥和用于生成联系标识的 `AINP_HANDLE_SECRET` 稳定。不要把私钥或环境变量的值写进报告。
+
+`mode=remote` 依次检查本方公开清单与签名密钥、对端清单与策略、签名握手、一次合成匹配和撤回。握手待审批时停止，获准后再运行。请求为 `match_only`，有效期一小时，最多返回一个候选，空集合也符合协议。即使提交回执丢失也会尝试撤回。正常撤回后验证重复撤回返回 `deleted: false`。临时故障时最多再撤回一次，首次失败仍会记录。若报告出现 `cleanupIntentId`，应由双方用该合成 ID 核实下架情况。
+
+远端模式不会发起邀请、代替成员接受、发送聊天消息或调用可选能力。`bilateral_channels` 标记为 `skip`。远端基础检查成功后，双方仍需用独立测试账号按上表验收收件箱、并发和授权。清单和握手失败时不会提交需求。
 
 ## Stage 2　可选能力验收
 

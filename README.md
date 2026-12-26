@@ -65,10 +65,13 @@ Start at the root of this checkout or extracted archive. Use [Node.js 22.18](htt
 ```bash
 cd reference/typescript
 node examples/demo.ts        # three platforms, one network
+node examples/pilot-interop.ts --local  # bilateral Basic pilot, JSON report
 node --test --test-concurrency=1 "test/**/*.test.ts"
 ```
 
 The demo starts three local nodes, 独行录, AgentMe (连连AI) and a small OPC community. Follow both directions of the first chat, then see an investor accept a pending invitation. The run checks that an unrelated platform cannot reuse a handle and that withdrawing a need removes the post while keeping the conversation. All three listeners close when the demo ends.
+
+The [Basic pilot](reference/typescript/README.md#stage-1-pilot) uses opt-in synthetic members, allowlisted peers and explicit invitation acceptance in both directions. It checks the inbox after lost receipts, concurrent closure, withdrawal and private-field filtering.
 
 ### Use it from your AI agent (MCP)
 

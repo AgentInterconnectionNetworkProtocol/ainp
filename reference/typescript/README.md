@@ -9,6 +9,7 @@ A single-process AINP v0.1 draft node in TypeScript with **zero runtime dependen
 
 ```bash
 node examples/demo.ts            # three local platforms, full walkthrough
+node examples/pilot-interop.ts --local  # isolated Stage 1 checks, JSON on stdout
 node examples/mcp-server.ts      # MCP server on stdio for your AI agent
 npm test                         # serial test suite
 node examples/wire.ts            # example JSON Lines from a signed HTTP exchange
@@ -16,6 +17,14 @@ npm ci && npm run typecheck  # type check
 ```
 
 Set `AINP_DEBUG=1` to log node activity to stderr.
+
+## Stage 1 pilot
+
+Run `npm run --silent pilot -- --local` for a loopback-only check, even in a shell with peer settings. Without peer settings, `npm run --silent pilot` runs the same check. Two Basic nodes exchange signed requests, and a control node checks admission and handle isolation. All three use fictional data. The [AgentMe adapter](examples/pilot/agentme.ts) models local database rows in memory. The [独行录 fixture](examples/pilot/fixtures.ts) uses public card fields and the demo matcher.
+
+The JSON report contains `mode`, `ok`, individual `checks` and aggregate `metrics`. The process exits nonzero on failure. Local counts include retries and deliberate failure cases. A zero private-marker count applies to the synthetic fixtures only.
+
+For an agreed **test** peer, follow the [pilot setup](../../docs/pilot.zh-CN.md). Supplying `AINP_PEER_URL` selects the remote checks. They require a separate public test origin, an HTTPS reverse proxy, a stable Ed25519 key, a handle secret and a pre-approved peer endpoint. The script checks the manifests, exchanges a signed hello, submits one synthetic `match_only` intent and withdraws it. It sends no invitations or messages. A remote pass covers only these checks. Coordinated channel tests remain separate.
 
 ## Layout
 
