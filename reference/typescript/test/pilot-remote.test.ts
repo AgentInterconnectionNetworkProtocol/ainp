@@ -20,6 +20,7 @@ async function sandbox(t: TestContext, opts: {
   lostDeletes?: number;
   empty?: boolean;
   open?: boolean;
+  sharedGateway?: boolean;
   noChannel?: boolean;
   manifest?: (m: Manifest, fetchNumber: number) => void;
 } = {}) {
@@ -28,8 +29,9 @@ async function sandbox(t: TestContext, opts: {
   const key = generateNodeKey('test-signer');
   const pem = join(dir, 'pilot.pem');
   await writeFile(pem, exportPrivateKeyPem(key.privateKey), { mode: 0o600 });
+  const selfApi = opts.sharedGateway ? new URL(endpoint).origin + '/tenant/home' : homeEndpoint;
   const env = {
-    AINP_PEER_URL: peer, AINP_NODE_URL: self, AINP_ENDPOINT: homeEndpoint,
+    AINP_PEER_URL: peer, AINP_NODE_URL: self, AINP_ENDPOINT: selfApi,
     AINP_BLOCKED_HOSTS: 'DEPLOY.example, api.deploy.example', AINP_ALLOWLIST: peer,
     AINP_HANDLE_SECRET: 'PRIVATE-SECRET-ONLY-IN-LOCAL-ADAPTER', AINP_KEY_FILE: pem, AINP_KEY_ID: key.id,
   };
@@ -45,7 +47,7 @@ async function sandbox(t: TestContext, opts: {
     const method = init?.method ?? 'GET';
     traffic.push(method + ' ' + String(url));
     assert.equal(init?.redirect, 'error');
-    const target = origin === self || origin === new URL(homeEndpoint).origin ? home :
+    const target = origin === self || String(url).startsWith(selfApi + '/') ? home :
       origin === peer || origin === new URL(endpoint).origin ? partnerListener.origin : '';
     assert.ok(target.startsWith('http://127.0.0.1:'));
     if (init?.body) assertPublicPayload(String(init.body));
@@ -117,6 +119,31 @@ test('remote mode uses two signed nodes behind loopback proxies and cleans up it
   assert.deepEqual(adapter.externalFeed, []);
   assert.equal(adapter.inbox.length, 0);
   assertPublicPayload(JSON.stringify(result));
+});
+
+test('one gateway can route separate API prefixes for two independently discovered nodes', async (t) => {
+  const { run, env, partner, traffic } = await sandbox(t, { sharedGateway: true });
+  assert.equal(new URL(env.AINP_ENDPOINT).origin, new URL(endpoint).origin);
+  assert.notEqual(env.AINP_ENDPOINT, endpoint);
+  const result = await run();
+  assert.ok(result.ok, JSON.stringify(result));
+  assert.equal((await partner.store.getPeer(self))?.manifest.endpoint, env.AINP_ENDPOINT);
+  assert.ok(traffic.includes('POST ' + endpoint + '/hello'));
+});
+
+test('outbound checks honor a file allowlist before sending requests, including an empty list', async (t) => {
+  const { run, env, traffic } = await sandbox(t);
+  const settings: NodeJS.ProcessEnv = env;
+  const path = env.AINP_KEY_FILE + '.peers';
+  settings.AINP_ALLOWLIST_FILE = path;
+  assert.equal((await run()).checks.at(-1)?.reason, 'two_allowlists');
+  delete settings.AINP_ALLOWLIST;
+  assert.equal((await run()).checks.at(-1)?.reason, 'unreadable_allowlist');
+  await writeFile(path, '');
+  assert.equal((await run()).checks.at(-1)?.reason, 'peer_not_approved');
+  assert.deepEqual(traffic, []);
+  await writeFile(path, 'https://other.example\n' + peer);
+  assert.equal((await run()).ok, true);
 });
 
 test('a valid empty candidate set passes basic transport checks without reporting a match', async (t) => {

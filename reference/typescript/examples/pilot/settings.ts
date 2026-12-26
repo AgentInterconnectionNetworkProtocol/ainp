@@ -4,8 +4,24 @@ import { importPrivateKeyPem, normalizeNodeId } from '../../src/index.ts';
 import { normalizeEndpoint } from '../../src/transport/client.ts';
 import { PilotError } from './common.ts';
 
-export function entries(value?: string) {
+function entries(value?: string) {
   return (value ?? '').split(/[,\s]+/).filter(Boolean);
+}
+
+/** Return undefined only if the operator hasn't configured either list. An empty list denies all. */
+export async function approvedPeers(env: NodeJS.ProcessEnv, normalize: (id: string) => string) {
+  const { AINP_ALLOWLIST: inline, AINP_ALLOWLIST_FILE: file } = env;
+  if (file === undefined && inline === undefined) return undefined;
+  if (file !== undefined && inline !== undefined) throw new PilotError('two_allowlists');
+  let raw = inline;
+  if (file !== undefined) {
+    try {
+      raw = await readFile(file, 'utf8');
+    } catch {
+      throw new PilotError('unreadable_allowlist');
+    }
+  }
+  return new Set(entries(raw).map((id) => normalize(id)));
 }
 
 export function testUrls(env: NodeJS.ProcessEnv) {

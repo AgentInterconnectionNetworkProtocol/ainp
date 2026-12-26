@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import {
   AinpError, AinpNode, HEADERS, MANIFEST_PATH, exportPublicKey,
 } from '../../src/index.ts';
-import { entries, identity, testUrls } from './settings.ts';
+import { approvedPeers, identity, testUrls } from './settings.ts';
 import { publicHttps } from './https.ts';
 import { AgentMeAdapter } from './agentme.ts';
 import { basic, checkHello, checkManifest, loopback, PilotError, type Report } from './common.ts';
@@ -14,14 +14,13 @@ async function config(env: NodeJS.ProcessEnv) {
   const local = await identity(env);
   const peer = url(env.AINP_PEER_URL);
   const pin = env.AINP_PEER_ENDPOINT === undefined ? undefined : url(env.AINP_PEER_ENDPOINT, true);
-  const own = new Set([local.self, new URL(local.endpoint).origin]);
-  if (own.has(peer)) throw new PilotError('same_test_node');
-  if (env.AINP_ALLOWLIST !== undefined && !entries(env.AINP_ALLOWLIST).some((id) => url(id) === peer)) {
-    throw new PilotError('peer_not_approved');
-  }
+  if (peer === local.self) throw new PilotError('same_test_node');
+  const approved = await approvedPeers(env, url);
+  if (approved && !approved.has(peer)) throw new PilotError('peer_not_approved');
   function target(endpoint: string) {
     const verified = url(endpoint, true);
-    if (own.has(new URL(verified).origin)) throw new PilotError('same_test_node');
+    // Separate nodes may be behind one API gateway, but must never call our own API.
+    if (verified === local.endpoint || new URL(verified).origin === local.self) throw new PilotError('same_test_node');
     return verified;
   }
   if (pin) target(pin);
