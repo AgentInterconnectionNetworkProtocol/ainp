@@ -72,25 +72,32 @@ test('fixed windows expire independently without resetting a live peer', () => {
   assert.equal(limiter.take('a', 'hello', 7000), 3);
 });
 
-test('manifest FIFO is bounded and refreshing a key does not evict a different node', async () => {
+test('manifest LRU promotes cache hits and successful refreshes, preserving entries on failed refresh', async () => {
   const seen: string[] = [];
+  let offline = false;
   const api = new AinpClient({
     self: origin, key: current, maxManifests: 2,
     fetch: async (url) => {
       const node = new URL(String(url)).origin;
       seen.push(node);
+      if (offline) return new Response(null, { status: 503 });
       return Response.json(new AinpNode(platform(node)).manifest());
     },
   });
   const [a, b, c] = ['https://a.example', 'https://b.example', 'https://c.example'] as const;
   await api.getManifest(a);
   await api.getManifest(b);
-  await api.getManifest(b, { refresh: true });
-  await api.getManifest(a);
+  await api.getManifest(a); // hit moves A after B
+  await api.getManifest(c);
+  await api.getManifest(a); // still cached
+  assert.deepEqual(seen, [a, b, c]);
+  await api.getManifest(c, { refresh: true }); // C now newer than A
+  await api.getManifest(b);
+  offline = true;
+  await assert.rejects(api.getManifest(c, { refresh: true }), { code: 'not_found' });
   await api.getManifest(c);
   await api.getManifest(b);
-  await api.getManifest(a);
-  assert.deepEqual(seen, [a, b, b, c, a]);
+  assert.deepEqual(seen, [a, b, c, c, b, c]);
 });
 
 test('manifest size is bounded on the response stream, including when no length is declared', async () => {

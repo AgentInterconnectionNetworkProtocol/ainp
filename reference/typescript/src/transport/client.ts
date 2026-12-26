@@ -14,7 +14,7 @@ export interface ClientOptions {
   /** Allow local HTTP origins (localhost, 127.0.0.1, [::1]). Development only (§4.1). */
   allowInsecureLocalhost?: boolean;
   manifestTtlMs?: number;
-  /** Maximum number of cached peer manifests. Defaults to 1,000. */
+  /** Maximum number of cached peer manifests (LRU). Defaults to 1,000. */
   maxManifests?: number;
   timeoutMs?: number;
   fetch?: typeof fetch;
@@ -108,6 +108,9 @@ export class AinpClient {
     // An unfamiliar key id bypasses a stale key set. A cold lookup needs just one request.
     if (!opts.refresh && cached && Date.now() - cached.fetchedAt < this.#ttl &&
         (opts.keyId === undefined || cached.manifest.keys.some((key) => key.id === opts.keyId))) {
+      // Move the hit to the end without extending the key material's TTL.
+      this.#manifests.delete(node);
+      this.#manifests.set(node, cached);
       return structuredClone(cached.manifest);
     }
 
@@ -127,6 +130,7 @@ export class AinpClient {
     assertManifest(manifest, node);
     // A public peer cannot opt itself into the local HTTP exception.
     manifest.endpoint = normalizeEndpoint(manifest.endpoint, this.#insecure && LOCAL_HOSTS.has(new URL(node).hostname));
+    this.#manifests.delete(node);
     this.#manifests.set(node, { manifest: structuredClone(manifest), fetchedAt: Date.now() });
     if (this.#manifests.size > this.#maxManifests) this.#manifests.delete(this.#manifests.keys().next().value!);
     return manifest;
