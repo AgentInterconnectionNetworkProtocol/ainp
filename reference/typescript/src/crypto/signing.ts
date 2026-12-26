@@ -118,18 +118,27 @@ export function readSignatureHeaders(headers: Record<string, string | string[] |
 /** Remembers nonces for the skew window so a signed request cannot be replayed. */
 export class NonceCache {
   #seen = new Map<string, number>();
+  #capacity: number;
 
-  /** Returns false if the (node, nonce) pair was already used. */
-  check(node: string, nonce: string, now = Math.floor(Date.now() / 1000)): boolean {
-    if (this.#seen.size > 10_000) this.#sweep(now);
-    const key = `${node}\u0000${nonce}`;
-    const exp = this.#seen.get(key);
-    if (exp !== undefined && exp >= now) return false;
-    this.#seen.set(key, now + 2 * MAX_CLOCK_SKEW_SECONDS);
-    return true;
+  constructor(capacity = 100_000) {
+    if (!Number.isSafeInteger(capacity) || capacity < 1) throw new RangeError('invalid nonce cache capacity');
+    this.#capacity = capacity;
   }
 
-  #sweep(now: number): void {
-    for (const [k, exp] of this.#seen) if (exp < now) this.#seen.delete(k);
+  /** Returns false for replays. Never evict a live nonce to admit another request. */
+  check(node: string, nonce: string, now = Math.floor(Date.now() / 1000)): boolean {
+    // Insertion order is expiry order. The clock skew boundary is inclusive.
+    for (const [oldest, expires] of this.#seen) {
+      if (expires >= now) break;
+      this.#seen.delete(oldest);
+    }
+    const key = `${node}\u0000${nonce}`;
+    if (this.#seen.has(key)) return false;
+    if (this.#seen.size >= this.#capacity) {
+      const retryAfter = this.#seen.values().next().value! - now + 1;
+      throw new AinpError('rate_limited', 'replay cache at capacity', { retryAfter });
+    }
+    this.#seen.set(key, now + 2 * MAX_CLOCK_SKEW_SECONDS);
+    return true;
   }
 }

@@ -72,9 +72,10 @@ Local API used by your app on behalf of your members:
 ## Production notes
 
 - Inject the authenticated member id from your backend. Recheck blocks in `canContact`. Separate discovery and directory consent. Remove withdrawn or expired broadcasts from your feed.
-- Set a stable `requestId` on an introduction and `messageId` on a message when retrying. Make the receiving inbox idempotent. See the [integration guide](../../docs/integration-guide.md).
+- Supply a unique `requestId` on the first introduction call and `messageId` on the first message call. Reuse the original id and content after a lost receipt. Both the local API and MCP tools accept these ids.
+- Before upgrading a custom store, persist negotiated profiles and withdrawal markers, and return only newly inserted events from `addFeedback`. The [integration guide](../../docs/integration-guide.md#6-storage) covers retention and delivery.
 - The MCP server uses a fictional identity. Enforce approval of the recipient and message in your application. The agent's description alone cannot verify a person's consent.
 
-- Persist the signing key (`exportPrivateKeyPem`) and the handle secret; never commit them.
+- Persist the signing key (`exportPrivateKeyPem`) and the handle secret privately. Use `additionalKeys` for public verification keys during rotation.
 - Replace `MemoryStore` with a database-backed `AinpStore`, and the in-process `NonceCache` / `RateLimiter` with shared ones (e.g. Redis) when running several instances.
 - Never set `allowInsecureLocalhost` in production.

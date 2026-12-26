@@ -36,6 +36,16 @@ test('MCP bridge: an agent can find people across platforms and open a channel',
 
     const list = await rpc('tools/list');
     assert.ok(list.result.tools.some((t: { name: string }) => t.name === 'ainp_find_people'));
+    const schema = (name: string) => list.result.tools.find((t: { name: string }) => t.name === name).inputSchema;
+    assert.equal(schema('ainp_open_channel').properties.requestId.maxLength, 128);
+    assert.equal(schema('ainp_send_message').properties.messageId.maxLength, 128);
+    assert.ok(schema('ainp_browse_directory'));
+    const basic = await rpc('tools/call', {
+      name: 'ainp_browse_directory', arguments: { peer: 'http://127.0.0.1:7403' },
+    });
+    const blocked = JSON.parse(basic.result.content[0].text).error;
+    assert.equal(blocked.code, 'unsupported_profile');
+    assert.equal(blocked.exits[0].action, 'ainp_find_people');
 
     const found = await rpc('tools/call', {
       name: 'ainp_find_people',

@@ -87,7 +87,12 @@ export class DemoPlatform implements PlatformAdapter {
     this.inbox.push({ memberId: e.memberId, kind: 'message', channelId: e.channel.id, from: e.remote?.displayName ?? e.message.from, text: e.message.text });
   }
 
-  async onChannelState(e: { channel: Channel; memberId: string }) {
+  async onChannelState(e: { channel: Channel; memberId: string; initial?: boolean }) {
+    if (e.initial) {
+      const request = this.inbox.find((item) => item.kind === 'channel_request' && item.channelId === e.channel.id);
+      if (request) request.state = e.channel.state;
+      return;
+    }
     this.inbox.push({ memberId: e.memberId, kind: 'channel_state', channelId: e.channel.id, state: e.channel.state });
   }
 

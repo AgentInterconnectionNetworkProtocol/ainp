@@ -270,6 +270,7 @@ export function assertFeedback(body: unknown): asserts body is FeedbackRequest {
   }
   for (const event of body.events) {
     object(event, 'event');
+    if (event.id !== undefined) str(event.id, 'event.id', 128);
     if (typeof event.type !== 'string' || !FEEDBACK_TYPES.has(event.type)) fail('invalid feedback type');
     if (event.intentId !== undefined) str(event.intentId, 'event.intentId', 128);
     if (event.channelId !== undefined) channelId(event.channelId, 'event.channelId');

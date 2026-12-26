@@ -50,9 +50,18 @@ try {
   await b.sendMessage(ch.id, 'll-a2', '可以，发我看看。');
   await a.client.call(b.id, 'GET', '/channels/' + ch.id);
   await a.sendMessage(ch.id, 'dx-u3', '好的，谢谢！');
-  await a.sendFeedback(b.id, [{ type: 'channel.replied', at: new Date().toISOString(), channelId: ch.id }]);
+  const at = new Date().toISOString();
+  const events = [
+    { id: 'reply-1', type: 'channel.replied' as const, at, channelId: ch.id },
+    { type: 'channel.accepted' as const, at, channelId: ch.id },
+  ];
+  await a.sendFeedback(b.id, events);
+  await a.sendFeedback(b.id, events);
+  assert.equal(net.lianlian.platform.feedback.length, 1);
   await a.withdrawIntent(b.id, intent.id);
+  await assert.rejects(a.client.call(b.id, 'POST', '/intents', { intent }), { code: 'conflict' });
   await a.closeChannel(ch.id, 'dx-u3');
+  await assert.rejects(b.client.call(a.id, 'PATCH', '/channels/' + ch.id, { state: 'open' }), { code: 'conflict' });
   assert.deepEqual(seen, new Set(Object.keys(routes)));
 } finally {
   await net.close();

@@ -139,7 +139,9 @@ test('invalid signed input and replay fail before writes or platform notificatio
   const node = new AinpNode({
     node: 'http://127.0.0.1:7701', name: 'Host', handleSecret: 'test', adapter: platform,
     allowInsecureLocalhost: true,
-    fetch: async () => Response.json({ ...manifest, node: self, endpoint: self + '/v1' }),
+    fetch: async () => Response.json({
+      ...manifest, node: self, endpoint: self + '/v1', profiles: { ...manifest.profiles, feedback: '0.1' },
+    }),
   });
   const server = await node.listen(7701);
   try {

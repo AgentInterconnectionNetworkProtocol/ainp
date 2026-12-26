@@ -14,11 +14,42 @@ export interface ClientOptions {
   /** Allow local HTTP origins (localhost, 127.0.0.1, [::1]). Development only (§4.1). */
   allowInsecureLocalhost?: boolean;
   manifestTtlMs?: number;
+  /** Maximum number of cached peer manifests. Defaults to 1,000. */
+  maxManifests?: number;
   timeoutMs?: number;
   fetch?: typeof fetch;
 }
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+const MAX_MANIFEST_BYTES = 256 * 1024;
+
+async function readManifest(res: Response): Promise<unknown> {
+  const tooLarge = () => new AinpError('bad_request', 'manifest exceeds 256 KiB');
+  if (Number(res.headers.get('content-length')) > MAX_MANIFEST_BYTES) {
+    await res.body?.cancel().catch(() => {});
+    throw tooLarge();
+  }
+  if (!res.body) throw new AinpError('bad_request', 'missing manifest');
+  // Check the actual decoded stream as well as Content-Length. Leaving this loop
+  // early cancels the stream, including for chunked or compressed responses.
+  let received = 0;
+  const chunks: Uint8Array[] = [];
+  try {
+    for await (const chunk of res.body) {
+      received += chunk.byteLength;
+      if (received > MAX_MANIFEST_BYTES) throw tooLarge();
+      chunks.push(chunk);
+    }
+  } catch (error) {
+    if (error instanceof AinpError) throw error;
+    throw new AinpError('internal', 'manifest transfer interrupted', { retryable: true });
+  }
+  try {
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)));
+  } catch {
+    throw new AinpError('bad_request', 'invalid manifest JSON');
+  }
+}
 
 function transportUrl(value: string, allowInsecureLocalhost: boolean): URL {
   const u = typeof value === 'string' && URL.parse(value);
@@ -48,6 +79,7 @@ export class AinpClient {
   #key: { id: string; privateKey: KeyObject };
   #fetch: typeof fetch;
   #ttl: number;
+  #maxManifests: number;
   #timeout: number;
   #insecure: boolean;
   #manifests = new Map<NodeId, { manifest: Manifest; fetchedAt: number }>();
@@ -57,6 +89,10 @@ export class AinpClient {
     this.#key = opts.key;
     this.#fetch = opts.fetch ?? fetch;
     this.#ttl = opts.manifestTtlMs ?? 10 * 60_000;
+    this.#maxManifests = opts.maxManifests ?? 1000;
+    if (!Number.isSafeInteger(this.#maxManifests) || this.#maxManifests < 1) {
+      throw new RangeError('invalid manifest cache capacity');
+    }
     this.#timeout = opts.timeoutMs ?? 10_000;
     this.#insecure = !!opts.allowInsecureLocalhost;
   }
@@ -66,10 +102,14 @@ export class AinpClient {
   }
 
   /** Fetch (and cache) a peer's manifest. The manifest MUST declare the node id it was fetched from. */
-  async getManifest(nodeId: string, opts: { refresh?: boolean } = {}): Promise<Manifest> {
+  async getManifest(nodeId: string, opts: { refresh?: boolean; keyId?: string } = {}): Promise<Manifest> {
     const node = this.normalize(nodeId);
     const cached = this.#manifests.get(node);
-    if (!opts.refresh && cached && Date.now() - cached.fetchedAt < this.#ttl) return structuredClone(cached.manifest);
+    // An unfamiliar key id bypasses a stale key set. A cold lookup needs just one request.
+    if (!opts.refresh && cached && Date.now() - cached.fetchedAt < this.#ttl &&
+        (opts.keyId === undefined || cached.manifest.keys.some((key) => key.id === opts.keyId))) {
+      return structuredClone(cached.manifest);
+    }
 
     const res = await this.#fetch(node + MANIFEST_PATH, {
       headers: { accept: 'application/json' },
@@ -78,15 +118,17 @@ export class AinpClient {
     }).catch((e: unknown) => {
       throw new AinpError('internal', `cannot reach ${node}: ${(e as Error).message}`, { retryable: true });
     });
-    if (!res.ok) throw new AinpError('not_found', `no AINP manifest at ${node}${MANIFEST_PATH} (HTTP ${res.status})`);
-    if (res.redirected) throw new AinpError('unauthenticated', 'redirected manifest');
-    const manifest: unknown = await res.json().catch(() => {
-      throw new AinpError('bad_request', 'invalid manifest JSON');
-    });
+    if (!res.ok || res.redirected) {
+      await res.body?.cancel().catch(() => {});
+      if (res.redirected) throw new AinpError('unauthenticated', 'redirected manifest');
+      throw new AinpError('not_found', `no AINP manifest at ${node}${MANIFEST_PATH} (HTTP ${res.status})`);
+    }
+    const manifest = await readManifest(res);
     assertManifest(manifest, node);
     // A public peer cannot opt itself into the local HTTP exception.
     manifest.endpoint = normalizeEndpoint(manifest.endpoint, this.#insecure && LOCAL_HOSTS.has(new URL(node).hostname));
     this.#manifests.set(node, { manifest: structuredClone(manifest), fetchedAt: Date.now() });
+    if (this.#manifests.size > this.#maxManifests) this.#manifests.delete(this.#manifests.keys().next().value!);
     return manifest;
   }
 

@@ -237,6 +237,8 @@ export type FeedbackEventType =
   | 'report.abuse';
 
 export interface FeedbackEvent {
+  /** Stable across delivery retries, unique within the sending node. */
+  id?: string;
   type: FeedbackEventType;
   intentId?: string;
   channelId?: string;

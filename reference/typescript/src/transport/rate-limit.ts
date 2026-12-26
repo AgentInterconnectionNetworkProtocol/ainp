@@ -1,6 +1,8 @@
 /** Fixed-window per-peer rate limiting (spec §12.4). Reference-grade; use Redis or similar in production. */
 
 export interface RateLimits {
+  hello: number;
+  feedback: number;
   intents: number;
   channels: number;
   messages: number;
@@ -8,6 +10,8 @@ export interface RateLimits {
 }
 
 export const DEFAULT_RATE_LIMITS: RateLimits = {
+  hello: 20,
+  feedback: 60,
   intents: 60, // per peer per minute
   channels: 30,
   messages: 300,
@@ -26,9 +30,14 @@ export class RateLimiter {
 
   /** Consume one unit. Returns 0 when allowed, otherwise seconds until the window resets. */
   take(peer: string, bucket: keyof RateLimits, now = Date.now()): number {
+    // Windows have a fixed duration. Renewal appends a new entry at the end.
+    for (const [key, window] of this.#windows) {
+      if (now - window.start < this.#windowMs) break;
+      this.#windows.delete(key);
+    }
     const key = `${peer}|${bucket}`;
     let w = this.#windows.get(key);
-    if (!w || now - w.start >= this.#windowMs) {
+    if (!w) {
       w = { start: now, count: 0 };
       this.#windows.set(key, w);
     }

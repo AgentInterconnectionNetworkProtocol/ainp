@@ -18,6 +18,12 @@
           "at"
         ],
         "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "\\S"
+          },
           "type": {
             "enum": [
               "candidate.viewed",

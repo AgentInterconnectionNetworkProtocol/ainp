@@ -232,9 +232,9 @@ The receiver **MUST**:
 
 1. Reject the request if any required signature header is missing or malformed (`unauthenticated`). Reject incompatible major versions as specified in §5.4.
 2. Reject if `|now − timestamp| > 300` seconds.
-3. Fetch (or use a cached copy of) the sender's manifest from `<AINP-Node>/.well-known/ainp.json`; find the key by `AINP-Key`. If the key is unknown, refetch the manifest once (key rotation) before rejecting.
+3. On an allowlist node, check the sender's admission before discovery (§5.6). Fetch the sender's manifest from `<AINP-Node>/.well-known/ainp.json` or use a cached copy. Find the key by `AINP-Key`. If a cached manifest lacks the key, refresh it once before rejecting.
 4. Rebuild the signing string using **its own node id** as the receiver and verify the signature.
-5. Reject a `(sender, nonce)` pair seen within the last 600 seconds (replay).
+5. Reject a `(sender, nonce)` pair seen within the last 600 seconds (replay). A full cache MUST keep live entries. Receivers unable to record a new nonce SHOULD return `rate_limited`.
 
 Binding the receiver's node id stops a captured request from being replayed to a different node; timestamp + nonce stop replays to the same node. TLS provides confidentiality.
 
@@ -310,16 +310,16 @@ Response `200`:
 ```
 
 - `status` is `accepted`, `pending` (an operator must approve) or `rejected`.
-- `profiles` lists the profiles both nodes support, at the negotiated version.
+- `profiles` lists the profiles both nodes support, at the negotiated version. After a handshake, a caller MUST restrict requests to the profiles present in both manifests and the handshake result. Refresh the agreement with `hello` after changes.
 - `manifestUrl`, when present, **MUST** be on the sender's origin.
-- On a node with `policy.peering = "open"`, any correctly signed node is treated as accepted, with or without `hello`. On `allowlist`, every route except `/hello` **MUST** fail with `peer_not_allowed` until the operator accepts the peer.
+- On a node with `policy.peering = "open"`, any correctly signed node is treated as accepted, with or without `hello`. On `allowlist`, the only signed route available before acceptance is `POST /hello`. For other signed routes, reject unapproved senders with `peer_not_allowed` before any outbound manifest lookup. Accepted peers still require signature verification.
 - A node MAY reject or later revoke a peer at any time (e.g. after abuse reports). Revocation is local: subsequent requests fail with `peer_not_allowed`.
 - Nodes SHOULD call `hello` again after rotating keys or changing profiles, so peers can refresh caches.
 
 ### 5.7 Idempotency and limits
 
 - `POST /channels` is idempotent on `requestId`; messages are idempotent on `message.id`; intents are keyed by `(origin node, intent.id)`.
-- Hosts **SHOULD** rate-limit per peer and answer `rate_limited` with `retryAfter`. Reference defaults: 60 intents, 30 channel opens, 300 messages and 60 directory pages per peer per minute.
+- Hosts **SHOULD** rate-limit per peer and answer `rate_limited` with `retryAfter`. The reference defaults per minute are 20 handshakes, 60 intents, 30 channel opens, 300 messages, 60 directory pages and 60 feedback batches.
 - Request bodies larger than 256 KiB MAY be rejected with `bad_request`.
 
 ---
@@ -544,6 +544,10 @@ Response `200`:
 
 An empty `candidates` array is a valid, successful answer.
 
+The host upserts one current snapshot per `(origin node, intent.id)`. The requester handle MUST stay the same. An origin updating the snapshot SHOULD advance `createdAt`. The host MUST reject an older snapshot or a change of requester with `409 conflict`. At the same timestamp, `match_only` takes precedence over `broadcast`. Other ties replace the current snapshot. A successful update may recompute candidates but MUST NOT create a second feed entry. Changing to `match_only` removes any previous broadcast.
+
+Withdrawal takes precedence over updates. A submission matching a retained withdrawal marker (§7.2) MUST return `409 conflict` before matching or publication.
+
 ### 7.2 Withdraw an intent
 
 `DELETE /intents/{intentId}` returns `200`. The `deleted` flag is false when there was no matching intent for the calling node.
@@ -553,7 +557,11 @@ An empty `candidates` array is a valid, successful answer.
 { "deleted": true }
 ```
 
-The host **SHOULD** remove a withdrawn broadcast intent from its members' view. Channels already opened are unaffected.
+The host MUST remove the broadcast from view and retain a withdrawal marker for `(origin node, intentId)`, even if deletion arrives before submission or is repeated. A repeated deletion MUST NOT shorten retention. Keep the marker at least until the latest expiry across accepted snapshots or for 24 hours after withdrawal, whichever is later. If no copy exists, cover the expected delivery and retry window (at least 24 hours, 72 hours in the reference implementation). The marker requires no member or intent content.
+
+If an edit shortens the expiry, a host MUST prevent older snapshots from reappearing between the new and old expiry times. The reference store retains only a marker during that interval.
+
+An origin MUST stop retrying a withdrawn intent and use a fresh id to republish. Withdraw from every attempted destination, including peers whose acknowledgement was lost. Channels already opened are unaffected.
 
 ### 7.3 Fan-out
 
@@ -636,6 +644,10 @@ stateDiagram-v2
 
 Repeating a transition to the current state is a no-op (`200`). Other invalid transitions fail with `conflict`.
 
+Both `closed` and `declined` are irreversible. In particular, `PATCH {state: "open"}` on a closed channel MUST return `409 conflict`. If an acceptance and a close cross, both sides MUST preserve the close, including when a delayed acceptance receipt arrives. Serialize local state changes and recheck the latest state before applying a receipt.
+
+After `conflict` or `channel_not_open` on a decision or message, the sender SHOULD read the channel (§8.5). If the same channel and participants are confirmed in a terminal state, update any non-terminal local copy and notify the local application. Return the original write error to the caller.
+
 ### 8.3 The opener
 
 The opener is the only message an origin member can send before the channel is `open`. Both nodes record it as the first message of the channel with the deterministic id:
@@ -698,7 +710,7 @@ Only participant nodes may read a channel. Useful for state reconciliation after
 {
   "events": [
     { "type": "channel.replied", "channelId": "ch_kpB2H5d7KfpMWf_MG4mx5Q", "intentId": "in_5f0c9a7e2b8d4c1fa3e6", "at": "2026-12-09T12:05:00Z" },
-    { "type": "deal.completed", "channelId": "ch_kpB2H5d7KfpMWf_MG4mx5Q", "at": "2026-12-20T09:00:00Z", "note": "signed" },
+    { "id": "ev_deal_42", "type": "deal.completed", "channelId": "ch_kpB2H5d7KfpMWf_MG4mx5Q", "at": "2026-12-20T09:00:00Z", "note": "signed" },
     { "type": "report.spam", "handle": "h_SjJyS01ST2tnb19NUmVMSg@lianlian.ai", "at": "2026-12-09T13:00:00Z" }
   ]
 }
@@ -711,7 +723,9 @@ Response `202` confirms the full batch. The accepted count equals the number of 
 { "accepted": 3 }
 ```
 
-1–100 events per request. Event types: §14.4.
+Send 1–100 events per request (§14.4). An event MAY include an `id` of 1–128 characters with at least one non-whitespace character. Senders SHOULD generate a unique id per event and reuse it on every retry.
+
+Receivers MUST deduplicate within and across batches by `(sending node, id)`. For events without an id, use `(sending node, type, channelId, intentId, handle, at)`, treating each omitted field as absent. Keep `at` stable on retry. A note change alone does not create another event. Only new events reach the application and affect statistics. The `accepted` count includes duplicates.
 
 ### 10.2 Use
 
@@ -730,7 +744,7 @@ Members increasingly act through personal AI agents (Claude, ChatGPT, Codex, Cur
 > **An agent talks to its member's home node (typically over MCP with OAuth). The home node talks AINP to the network.**
 > This is the mail-client / mail-server split: MUA ↔ MTA.
 
-A node that offers an MCP server SHOULD expose at least the following tools (names are RECOMMENDED for cross-platform familiarity):
+A node that offers an MCP server SHOULD expose the following tools for negotiated profiles. Names are RECOMMENDED for cross-platform familiarity.
 
 | Tool | Maps to | Side effects |
 |---|---|---|
@@ -744,6 +758,8 @@ A node that offers an MCP server SHOULD expose at least the following tools (nam
 Requirements for agent-facing tools:
 
 - Tools that send text to another person **MUST** require the agent to obtain the member's confirmation of the exact text (state this in the tool description).
+- `ainp_open_channel` accepts an optional `requestId`. `ainp_send_message` accepts an optional `messageId` mapped to `message.id`. For retryable writes, supply a unique id on the first call. After a timeout or lost receipt the caller MUST reuse that id with the same recipient and content. Each HTTP attempt still uses a fresh nonce. An MCP request id alone provides no delivery deduplication.
+- List `ainp_browse_directory` only if an accepted peer negotiated `directory`. Check the selected peer again at invocation. For a Basic peer return `unsupported_profile` with an exit directing the caller to `ainp_find_people`.
 - Errors returned to agents **SHOULD** be the AINP error body (§5.5) so that `retryable` and `exits` reach the model.
 - Agents **MUST NOT** be given handles that were issued to other members, nor the node's signing keys.
 
@@ -789,7 +805,8 @@ Before connecting live systems, partners should agree on their respective data h
 - **Node identity.** Verify the HTTPS origin, the manifest and each request signature (§5.3). The signature authenticates the node. The home platform authenticates the member.
 - **Replay.** Check the timestamp, nonce and receiver binding. Multiple server instances need a shared nonce store.
 - **Handle spoofing.** Hosts verify that `requester.handle` / `from.handle` authorities match the calling node, and that `to` handles were issued to that caller.
-- **Key compromise.** Rotate by publishing a new key, then removing the old one (or setting `notAfter`); call `hello` on peers. Verifiers refetch manifests on unknown key ids.
+- **Key rotation.** Publish both public keys under distinct ids before changing the active signer. Set `notAfter` on the retiring key, refresh peers with `hello` and remove the old key after the overlap. For a compromised key, revoke it immediately and coordinate cache invalidation with peers.
+- **Discovery.** Restrict outbound connections to approved destinations at the network boundary, including discovery during `POST /hello`. The reference client caps manifests at 256 KiB and caches up to 1,000 entries.
 - **Denial of service.** Rate limits, body size limits, short timeouts on outbound calls, and caching of peer manifests.
 - **Injection into agents.** Intent and message text is untrusted input. Agent bindings SHOULD mark remote content as such in their prompts and never execute instructions found in it.
 - **Enumeration.** Pairwise, non-sequential handles and opt-in directories limit enumeration; directory paging SHOULD be capped.
@@ -951,8 +968,8 @@ How the concepts of the two founding platforms map onto AINP (illustrative):
 | Card | 名片 (`get_my_card`): nickname, bio, `canOffer`, personas, location | 名片 / passport card: basic info, abilities, needs |
 | `canOffer` / `seeking` | `canOffer` / "在找什么" | 能力 / 需求 |
 | Intent | Need (需求互换): `EXPERIENCE`, `QA`, `RESOURCE`, `COLLAB`, `FINANCING`, `CHAT`, `GIG`, `OTHER` → `service`, `question`, `resource`, `collaboration`, `financing`, `chat`, `talent`, `other` | 发帖 (post) |
-| Host-side matching | Central recommender + LLM pair judge + personal agents | Central recommender |
-| Channel | `contact_need` → `conversationId` → `send_message` | In-app chat |
+| Host-side matching | Central recommender + LLM pair judge + personal agents | Local ranking and personal-agent scoring with private context kept on the host |
+| Channel | `contact_need` → `conversationId` → `send_message` | Agent-assisted drafts in the app, with member review and confirmation |
 | `channelAcceptance` | `auto` (opening a conversation is immediate, bounded by daily quotas) | `member_consent` or `auto` |
 | `quota_exceeded` + `exits` | Daily opener quota (429) with exits (invite link, redeem) | — |
 
