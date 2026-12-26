@@ -6,14 +6,14 @@ import { ainpTools, type Channel, type Message, type OpenChannelRequest } from '
 let net: DemoNetwork;
 before(async () => {
   net = await startDemoNetwork({ basePort: 7601 });
-  for (const a of [net.duxinglu, net.lianlian, net.opcCircle]) {
-    for (const b of [net.duxinglu, net.lianlian, net.opcCircle]) if (a !== b) await a.node.hello(b.node.id);
+  for (const a of [net.duxinglu, net.agentMe, net.opcCircle]) {
+    for (const b of [net.duxinglu, net.agentMe, net.opcCircle]) if (a !== b) await a.node.hello(b.node.id);
   }
 });
 after(() => net?.close());
 
 test('simultaneous introductions deliver one opener at each side, even across HTTP retries', async () => {
-  const { duxinglu: dx, lianlian: ll } = net;
+  const { duxinglu: dx, agentMe: ll } = net;
   const r = await ll.node.submitIntent(dx.node.id, 'll-a1', { title: '小程序开发', type: 'talent' });
   const to = r.candidates[0]!.card.handle;
   const open = () => ll.node.openChannel('ll-a1', to, 'hello', { requestId: 'local-1' });
@@ -30,7 +30,7 @@ test('simultaneous introductions deliver one opener at each side, even across HT
 });
 
 test('a failed inbox delivery can be retried, and only a successful reply counts', async () => {
-  const { duxinglu: dx, lianlian: ll } = net;
+  const { duxinglu: dx, agentMe: ll } = net;
   const r = await ll.node.submitIntent(dx.node.id, 'll-a1', { title: '小程序开发', type: 'talent' });
   const ch = await ll.node.openChannel('ll-a1', r.candidates[0]!.card.handle, '你好');
   const send = () => dx.node.sendMessage(ch.id, 'dx-u1', '好的', { messageId: 'retry-me' });
@@ -58,7 +58,7 @@ test('a failed inbox delivery can be retried, and only a successful reply counts
 });
 
 test('member ownership, signed status reads, decline and cancellation respect both participants', async () => {
-  const { duxinglu: dx, lianlian: ll, opcCircle: oc } = net;
+  const { duxinglu: dx, agentMe: ll, opcCircle: oc } = net;
   const { cards } = await dx.node.searchDirectory(ll.node.id, { roles: ['investor'] });
   const to = cards.find((c) => c.displayName === '陈总')!.handle;
   const ch = await dx.node.openChannel('dx-u3', to, '请问方便吗');
@@ -80,7 +80,7 @@ test('member ownership, signed status reads, decline and cancellation respect bo
 });
 
 test('agent sessions isolate search results, partner destinations, and private channels', async () => {
-  const { duxinglu: dx, lianlian: ll } = net;
+  const { duxinglu: dx, agentMe: ll } = net;
   assert.throws(() => ainpTools(dx.node, ' '), { code: 'member_unavailable' });
   const tools = (member: string) => {
     const session = ainpTools(dx.node, member);
@@ -99,7 +99,7 @@ test('agent sessions isolate search results, partner destinations, and private c
 });
 
 test('directory pagination and changing an intent back to match-only', async () => {
-  const { duxinglu: dx, lianlian: ll } = net;
+  const { duxinglu: dx, agentMe: ll } = net;
   const page = await ll.node.searchDirectory(dx.node.id, { limit: 1 });
   assert.ok(page.nextCursor);
   const more = await ll.node.searchDirectory(dx.node.id, { limit: 1, cursor: page.nextCursor });

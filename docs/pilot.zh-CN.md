@@ -1,6 +1,6 @@
-# 独行录 × 连连AI　首轮联调指南
+# 独行录 × AgentMe（连连AI）　首轮联调指南
 
-**首轮目标**　连连AI 的成员发一条需求，独行录的成员在自己的收件箱收到邀请并回复。双方交换角色后，用相同流程再验收一次。反向浏览名录和跨平台反馈属于可选项。
+**首轮目标**　AgentMe（连连AI）的成员发一条需求，独行录的成员在自己的收件箱收到邀请并回复。双方交换角色后，用相同流程再验收一次。反向浏览名录和跨平台反馈属于可选项。
 
 本页是一份试点建议。代码使用虚构成员和回环地址，不能据此认定两个线上平台已经接通。字段、路由和错误码以 [AINP 0.1 规范](../spec/ainp-0.1.md) 为准。
 
@@ -15,11 +15,11 @@ node examples/demo.ts
 
 | 本机节点 | 端口 | 本次扮演的角色 |
 |---|---|---|
-| 连连AI | 7102 | 林一发出需求。陈总作为另一场对话的接收人，先看邀请再决定是否接受 |
+| AgentMe（连连AI） | 7102 | 林一发出需求。陈总作为另一场对话的接收人，先看邀请再决定是否接受 |
 | 独行录 | 7101 | 在同意参与匹配的成员中找到阿青。该示例采用自动开通策略 |
 | OPC 圈 | 7103 | 只实现基础能力，演示可选能力缺失和跨节点标识隔离 |
 
-![连连AI 向独行录请求小程序开发者](images/how-it-works.svg)
+![AgentMe（连连AI）向独行录请求小程序开发者](images/how-it-works.svg)
 
 ## 双方分别要做什么
 
@@ -46,7 +46,16 @@ node examples/demo.ts
 | `contact_need`、本地会话、`send_message` | `openChannel`、通道映射、`sendMessage` | 本地会话与网络通道分别保存。开场白只投递一次，避免本地自动问候重复发送 |
 | 开聊限额与操作建议 | `quota_exceeded`、`retryAfter`、`exits` | 到达额度时展示可行的下一步，保留草稿，不自动重复扣费或发信 |
 
-连连AI 侧可将名片中的“能提供什么”和“想要什么”分别对应 `canOffer`、`seeking`。发帖时可以选择向哪些伙伴发送。本地推荐可以结合个人 Agent 依据私有上下文给出的匹配分，私有记录留在本地。个人 Agent 可起草邀请或回复，由本人确认收件人和原文后发送。实际字段由连连AI 的适配器决定。
+AgentMe（连连AI）拟用 `https://agent-me.cn` 作为节点标识。接入时需在根域转发 `/.well-known/ainp.json`，API 示例为 `https://agent-me.cn/api/ainp/v1`。现有 `https://agent-me.cn/mcp` 面向个人 Agent。下表描述试点的字段映射，联调脚本只使用合成数据。
+
+| 本地表 | 允许跨平台的内容与限制 |
+|---|---|
+| `users`、`user_card_profiles` | 按 `users.id = user_id` 关联。本人同意后，`display_name`、公开的 `avatar_url`、`bio` 转为展示名、头像、简介，`identity_text`、`city`、`tags_json`、`professions_json` 对应 `headline`、`location.city`、`tags`、`roles`。`offers_json`、`looking_json` 只取公开且启用匹配的 `text` 作为 `canOffer`、`seeking` |
+| `posts`、`matching_supply_demand_items` | 按帖子和作者关联，检查已发布、未折叠、供需条目公开有效且方向为 `need`。本人确认目标节点、标题、需求文本、类型及可见范围，默认 `match_only` |
+| `negotiations` | 另存 `(host, channel.id)` 与本地会话的映射。远端标识先映射为本地参与人，不能直接填入用户外键。通道状态与成交确认分开保存 |
+| `negotiation_messages` | 按 `(negotiation_id, sender_id, client_message_id)` 去重。明确本地发送人，将协议消息 ID 映射为 64 个字符的稳定摘要。本人逐条确认后才发出消息，私聊、定向可见及已撤回消息不转发 |
+
+`contacts_json`、`phone`、`email`、`ai_answer`、`agent_memory_documents`、`agent_memories` 留在本地。个人 Agent 可在本地评分，不能把私有内容写入匹配理由、外发消息或报告。
 
 ## Stage 1　AINP Basic 基础验收
 
@@ -71,7 +80,7 @@ node examples/demo.ts
 
 | 能力 | 场景与验收结果 |
 |---|---|
-| `directory` | 独行录成员反向浏览连连AI 的自愿公开名录。仅同意匹配的成员不会出现在名录中。邀约仍需本人接受，名录关闭后重新握手应停止展示相应入口 |
+| `directory` | 独行录成员反向浏览 AgentMe（连连AI）的自愿公开名录。仅同意匹配的成员不会出现在名录中。邀约仍需本人接受，名录关闭后重新握手应停止展示相应入口 |
 | `feedback` | 重试含成交和举报的同一批事件。每次回执都确认提交总条数，接收方仅入库、通知和统计一次。旧客户端无 `id` 时按 [§10.1](../spec/ainp-0.1.md#101-sending-feedback) 的字段组合去重 |
 
 ## 给实现方的检查入口

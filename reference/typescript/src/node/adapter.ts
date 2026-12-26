@@ -1,5 +1,5 @@
 /**
- * The integration surface for a platform (独行录, 连连AI, an OPC community, a dating app, …).
+ * The integration surface for a platform (独行录, AgentMe (连连AI), an OPC community, a dating app, …).
  *
  * AINP only standardises what crosses the wire. How a platform matches, ranks, renders and
  * moderates stays inside the platform — it is expressed here as callbacks.

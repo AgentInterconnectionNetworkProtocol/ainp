@@ -10,7 +10,7 @@ async function setup(t: TestContext, transport?: typeof fetch) {
   const net = await startDemoNetwork({ basePort: port, fetch: transport });
   port += 3; // Don't reuse a closed server's keep-alive connections.
   t.after(() => net.close());
-  const { duxinglu: { node: a }, lianlian: { node: b, platform: inbox }, opcCircle: { node: c } } = net;
+  const { duxinglu: { node: a }, agentMe: { node: b, platform: inbox }, opcCircle: { node: c } } = net;
   await a.hello(b.id);
   const visible = (id: string) => inbox.externalFeed.some((r) => r.origin === a.id && r.intent.id === id);
   return { a, b, c, inbox, visible };

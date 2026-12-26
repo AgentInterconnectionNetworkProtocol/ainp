@@ -5,7 +5,7 @@
 - [ ] Neutral GitHub organization; founding drafters as maintainers
 - [ ] Announce; open "Node: <platform>" issues for early adopters
 
-## Phase 1 — Pilot between 独行录 and 连连AI
+## Phase 1 — Pilot between 独行录 and AgentMe (连连AI)
 - [ ] Production nodes on both platforms (AINP Basic), allowlist peering
 - [ ] "External needs" feed and cross-platform chat in both apps
 - [ ] Measure: candidates returned, channels opened, reply rate, deals

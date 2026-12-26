@@ -16,7 +16,7 @@ import { serveMcpStdio } from '../src/mcp/bridge.ts';
 import { startDemoNetwork } from './network.ts';
 
 const net = await startDemoNetwork({ basePort: Number(process.env.AINP_DEMO_PORT ?? 7201), log: (l) => console.error(l) });
-const all = [net.duxinglu, net.lianlian, net.opcCircle];
+const all = [net.duxinglu, net.agentMe, net.opcCircle];
 for (const a of all) for (const b of all) if (a !== b) await a.node.hello(b.node.id);
 
 console.error('[ainp-demo] network up; serving MCP on stdio as 独行录 member 周舟 (dx-u3)');

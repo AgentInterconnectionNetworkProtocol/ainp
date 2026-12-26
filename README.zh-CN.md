@@ -1,9 +1,9 @@
-<p align="center"><img src="docs/images/banner.png" alt="AINP · 智能体互联网络协议 · 独行录与连连AI共同起草" width="100%"></p>
+<p align="center"><img src="docs/images/banner.png" alt="AINP · 智能体互联网络协议 · 独行录与 AgentMe（连连AI）共同起草" width="100%"></p>
 <p align="center"><a href="README.md">English</a> · <b>简体中文</b> · <a href="docs/overview.zh-CN.html">离线图解</a> · <a href="spec/ainp-0.1.md">协议原文</a> · <a href="docs/pilot.zh-CN.md">联调指南</a></p>
 
 # AINP 智能体互联网络协议
 
-**让连连AI 的林一，在自己的收件箱里收到独行录开发者阿青的回复。** 林一需要做一套活动报名小程序。连连AI 把这条需求发给独行录，独行录从愿意参与匹配的成员里选出候选人。林一选中阿青，发出第一条邀请。阿青在独行录回复，两个人都可以留在原来的平台。
+**让 AgentMe（连连AI）的林一，在自己的收件箱里收到独行录开发者阿青的回复。** 林一需要做一套活动报名小程序。AgentMe（连连AI）把这条需求发给独行录，独行录从愿意参与匹配的成员里选出候选人。林一选中阿青，发出第一条邀请。阿青在独行录回复，两个人都可以留在原来的平台。
 
 这就是 **Agent Interconnection Network Protocol** 要解决的问题。每个平台管理自己的账号、匹配算法、收件箱和风控。双方约定跨平台传递哪些信息、谁可以发起联系、何时可以继续聊天。
 
@@ -19,7 +19,7 @@ node examples/demo.ts
 node --test --test-concurrency=1 "test/**/*.test.ts"
 ```
 
-程序在本机临时启动独行录、连连AI 和只实现基础能力的 OPC 圈。看到阿青的回复后，再看周舟联系投资人陈总的过程。陈总接受之前，周舟只能发一条开场白。演示最后撤回原需求，两端已经建立的对话仍然保留。
+程序在本机临时启动独行录、AgentMe（连连AI）和只实现基础能力的 OPC 圈。看到阿青的回复后，再看周舟联系投资人陈总的过程。陈总接受之前，周舟只能发一条开场白。演示最后撤回原需求，两端已经建立的对话仍然保留。
 
 ## 两种找人方式
 
@@ -80,11 +80,11 @@ node --test --test-concurrency=1 "test/**/*.test.ts"
 ## 共同起草与参与
 
 <table><tr>
-<td align="center" width="50%"><img src="docs/images/logos/duxinglu.svg" height="52" alt="独行录"><br>独行录 · opcmenu.com</td>
-<td align="center" width="50%"><img src="docs/images/logos/lianlian-ai.png" height="52" alt="连连AI"><br>连连AI</td>
+<td align="center" width="50%"><img src="docs/images/logos/duxinglu.svg" height="52" alt="独行录"><br>独行录 · <a href="https://opcmenu.com">opcmenu.com</a></td>
+<td align="center" width="50%"><img src="docs/images/logos/agentme.png" height="52" alt="AgentMe（连连AI）"><br>AgentMe（连连AI） · <a href="https://agent-me.cn">agent-me.cn</a></td>
 </tr></table>
 
-2026 年 12 月，独行录和连连AI 发起协议讨论。参会人为 Lawrence（独行录）、杨翰钦、安凯凯、戴桁宇（连连AI）。见[发起会议摘要](docs/meetings/2026-12-founding-meeting.zh-CN.md)。
+2026 年 12 月，独行录和 AgentMe（连连AI）发起协议讨论。参会人为 Lawrence（独行录）、杨翰钦、安凯凯、戴桁宇（三人均来自 AgentMe）。见[发起会议摘要](docs/meetings/2026-12-founding-meeting.zh-CN.md)。
 
 - **平台方**可以按[中文联调指南](docs/pilot.zh-CN.md)走一轮双向测试，参考[适配器接入说明](docs/integration-guide.md)对接已有业务。
 - **开发者**可以读[协议原文](spec/ainp-0.1.md)、[数据结构](schemas/)与[可运行实现](reference/typescript/)，或用其他语言实现同样的交换过程。

@@ -73,7 +73,7 @@ export const duxingluMembers: DemoMember[] = [
   },
 ];
 
-export const lianlianMembers: DemoMember[] = [
+export const agentMeMembers: DemoMember[] = [
   {
     id: 'll-a1',
     discoverable: true,

@@ -7,7 +7,7 @@ async function pair(t: TestContext, transport?: typeof fetch) {
   const net = await startDemoNetwork({ basePort: port, fetch: transport });
   port += 3;
   t.after(() => net.close());
-  const { duxinglu: { node: origin, platform: dx }, lianlian: { node: host, platform: ll } } = net;
+  const { duxinglu: { node: origin, platform: dx }, agentMe: { node: host, platform: ll } } = net;
   await origin.hello(host.id);
   const { cards } = await origin.searchDirectory(host.id, { roles: ['investor'] });
   const to = cards.find((c) => c.displayName === '陈总')!.handle;

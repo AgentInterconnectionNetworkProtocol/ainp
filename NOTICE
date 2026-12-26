@@ -4,19 +4,19 @@ Copyright 2026 The AINP Authors
 This product includes the AINP specification and reference implementation,
 initiated by:
 
-  独行录 (opcmenu.com)
-  连连AI
+  独行录 — https://opcmenu.com
+  AgentMe (连连AI) — https://agent-me.cn
 
 Founding meeting participants (December 2026):
 
   Lawrence      — 独行录
-  杨翰钦        — 连连AI
-  安凯凯        — 连连AI
-  戴桁宇        — 连连AI
+  杨翰钦        — AgentMe (连连AI)
+  安凯凯        — AgentMe (连连AI)
+  戴桁宇        — AgentMe (连连AI)
 
 Licensed under the Apache License, Version 2.0. See LICENSE.
 
-The 独行录 and 连连AI logos in docs/images/logos are trademarks of their
+The 独行录 and AgentMe (连连AI) logos in docs/images/logos are trademarks of their
 respective owners and are included only to identify the founding drafters.
 They are not covered by the Apache License.
 

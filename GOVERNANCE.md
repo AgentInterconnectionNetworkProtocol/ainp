@@ -22,7 +22,7 @@ AINP is an open, vendor-neutral protocol. This document describes how it is main
 
 ### Founding drafters
 
-AINP was drafted by **独行录 (opcmenu.com)** and **连连AI**. Founding meeting participants: Lawrence (独行录), 杨翰钦 (连连AI), 安凯凯 (连连AI), 戴桁宇 (连连AI). The proposed first maintainers are representatives of both drafting teams.
+AINP was drafted by **[独行录](https://opcmenu.com)** and **[AgentMe (连连AI)](https://agent-me.cn)**. Founding meeting participants: Lawrence (独行录), 杨翰钦, 安凯凯 and 戴桁宇 from AgentMe (连连AI). The proposed first maintainers are representatives of both drafting teams.
 
 ### Becoming a maintainer
 

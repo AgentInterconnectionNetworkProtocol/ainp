@@ -4,8 +4,8 @@
 
 | | |
 |---|---|
-| **Drafting platforms** | 独行录 (opcmenu.com) · 连连AI |
-| **Founding meeting participants** | Lawrence (独行录) · 杨翰钦 (连连AI) · 安凯凯 (连连AI) · 戴桁宇 (连连AI) |
+| **Drafting platforms** | [独行录](https://opcmenu.com) · [AgentMe (连连AI)](https://agent-me.cn) |
+| **Founding meeting participants** | Lawrence (独行录) · 杨翰钦, 安凯凯 and 戴桁宇 from AgentMe (连连AI) |
 | **Reference implementation** | [`reference/typescript`](../reference/typescript) |
 | **JSON Schemas** | [`schemas/`](../schemas) |
 | **License** | Apache License 2.0 |
@@ -49,7 +49,7 @@ The arrangement resembles email. A person’s AI agent talks to their *home plat
 
 ```mermaid
 flowchart LR
-  subgraph A["Platform A (e.g. 连连AI)"]
+  subgraph A["Platform A · AgentMe (连连AI)"]
     a1((member)) --- AN[AINP node]
   end
   subgraph B["Platform B (e.g. 独行录)"]
@@ -269,7 +269,7 @@ Every non-2xx response **MUST** carry this body:
 {
   "error": {
     "code": "rate_limited",
-    "message": "too many intents from https://lianlian.ai",
+    "message": "too many intents from https://agent-me.cn",
     "retryable": true,
     "retryAfter": 42,
     "exits": [
@@ -299,7 +299,7 @@ AINP has no central registry. Two nodes become peers by exchanging `hello`:
 
 <!-- schema: HelloRequest -->
 ```json
-{ "manifestUrl": "https://lianlian.ai/.well-known/ainp.json", "message": "Hi from 连连AI" }
+{ "manifestUrl": "https://agent-me.cn/.well-known/ainp.json", "message": "Hi from AgentMe (连连AI)" }
 ```
 
 Response `200`:
@@ -402,7 +402,7 @@ Schema: [`schemas/card.schema.json`](../schemas/card.schema.json).
   "tags": ["小程序", "活动报名", "支付"],
   "locale": "zh-CN",
   "location": { "city": "杭州", "remote": true },
-  "requester": { "handle": "h_Pq3sV0mXc9LrT2bYw8nKa1@lianlian.ai", "displayName": "林一", "headline": "OPC 社区主理人" },
+  "requester": { "handle": "h_Pq3sV0mXc9LrT2bYw8nKa1@agent-me.cn", "displayName": "林一", "headline": "OPC 社区主理人" },
   "visibility": "broadcast",
   "createdAt": "2026-12-09T12:00:00Z",
   "expiresAt": "2026-12-12T12:00:00Z",
@@ -445,8 +445,8 @@ Schema: [`schemas/intent.schema.json`](../schemas/intent.schema.json).
 {
   "id": "ch_kpB2H5d7KfpMWf_MG4mx5Q",
   "host": "https://opcmenu.com",
-  "origin": "https://lianlian.ai",
-  "from": { "handle": "h_Pq3sV0mXc9LrT2bYw8nKa1@lianlian.ai", "displayName": "林一" },
+  "origin": "https://agent-me.cn",
+  "from": { "handle": "h_Pq3sV0mXc9LrT2bYw8nKa1@agent-me.cn", "displayName": "林一" },
   "to": "h_nTczYLqNYahlIWiKuHGLk6@opcmenu.com",
   "intentId": "in_5f0c9a7e2b8d4c1fa3e6",
   "state": "open",
@@ -483,8 +483,8 @@ Schema: [`schemas/intent.schema.json`](../schemas/intent.schema.json).
 ```mermaid
 sequenceDiagram
   autonumber
-  participant M as Member (连连AI)
-  participant O as Origin node (连连AI)
+  participant M as Member at AgentMe (连连AI)
+  participant O as AgentMe (连连AI) origin
   participant H as Host node (独行录)
   participant U as Host members
   M->>O: post a need
@@ -508,7 +508,7 @@ sequenceDiagram
     "id": "in_5f0c9a7e2b8d4c1fa3e6",
     "type": "talent",
     "title": "找能做微信小程序的开发者，给 OPC 社区做活动报名系统",
-    "requester": { "handle": "h_Pq3sV0mXc9LrT2bYw8nKa1@lianlian.ai", "displayName": "林一" },
+    "requester": { "handle": "h_Pq3sV0mXc9LrT2bYw8nKa1@agent-me.cn", "displayName": "林一" },
     "visibility": "match_only",
     "createdAt": "2026-12-09T12:00:00Z",
     "expiresAt": "2026-12-12T12:00:00Z"
@@ -576,8 +576,8 @@ A **channel** is a conversation between an origin member and a host member, rela
 ```mermaid
 sequenceDiagram
   autonumber
-  participant A as 林一 @ 连连AI
-  participant O as 连连AI node
+  participant A as 林一 @ AgentMe (连连AI)
+  participant O as AgentMe (连连AI) node
   participant H as 独行录 node
   participant B as 阿青 @ 独行录
   A->>O: contact candidate + opener
@@ -601,10 +601,10 @@ sequenceDiagram
 ```json
 {
   "requestId": "7c1d4c0e-6a54-4f0c-9b9e-1f2f7a0c3d11",
-  "from": { "handle": "h_Pq3sV0mXc9LrT2bYw8nKa1@lianlian.ai", "displayName": "林一" },
+  "from": { "handle": "h_Pq3sV0mXc9LrT2bYw8nKa1@agent-me.cn", "displayName": "林一" },
   "to": "h_nTczYLqNYahlIWiKuHGLk6@opcmenu.com",
   "intentId": "in_5f0c9a7e2b8d4c1fa3e6",
-  "opener": { "text": "你好！我在连连AI上做 OPC 社区，想做一个活动报名小程序，方便聊聊吗？" }
+  "opener": { "text": "你好！我在 AgentMe（连连AI）上做 OPC 社区，想做一个活动报名小程序，方便聊聊吗？" }
 }
 ```
 
@@ -685,7 +685,7 @@ Only participant nodes may read a channel. Useful for state reconciliation after
 ```json
 {
   "cards": [
-    { "handle": "h_SjJyS01ST2tnb19NUmVMSg@lianlian.ai", "displayName": "陈总", "roles": ["investor"], "tags": ["AI"] }
+    { "handle": "h_SjJyS01ST2tnb19NUmVMSg@agent-me.cn", "displayName": "陈总", "roles": ["investor"], "tags": ["AI"] }
   ],
   "nextCursor": "c_2"
 }
@@ -711,7 +711,7 @@ Only participant nodes may read a channel. Useful for state reconciliation after
   "events": [
     { "type": "channel.replied", "channelId": "ch_kpB2H5d7KfpMWf_MG4mx5Q", "intentId": "in_5f0c9a7e2b8d4c1fa3e6", "at": "2026-12-09T12:05:00Z" },
     { "id": "ev_deal_42", "type": "deal.completed", "channelId": "ch_kpB2H5d7KfpMWf_MG4mx5Q", "at": "2026-12-20T09:00:00Z", "note": "signed" },
-    { "type": "report.spam", "handle": "h_SjJyS01ST2tnb19NUmVMSg@lianlian.ai", "at": "2026-12-09T13:00:00Z" }
+    { "type": "report.spam", "handle": "h_SjJyS01ST2tnb19NUmVMSg@agent-me.cn", "at": "2026-12-09T13:00:00Z" }
   ]
 }
 ```
@@ -876,7 +876,7 @@ The reference implementation's test-suite ([`reference/typescript/test`](../refe
 
 ## Appendix A — Complete example exchange
 
-`连连AI` (`https://lianlian.ai`) asks `独行录` (`https://opcmenu.com`, endpoint `https://api.opcmenu.com/ainp/v1`) for a mini-program developer. All accounts, hosts and endpoint paths in this example are illustrative. Signature headers are abbreviated. Regenerate the keys, timestamps, nonces and signatures for a live exchange.
+`AgentMe (连连AI)` (node `https://agent-me.cn`, endpoint `https://agent-me.cn/api/ainp/v1`) asks `独行录` (`https://opcmenu.com`, endpoint `https://api.opcmenu.com/ainp/v1`) for a mini-program developer. The platform domains identify the drafters. The accounts are fictional and the AINP routes illustrate a proposed integration. Signature headers are abbreviated. Regenerate the keys, timestamps, nonces and signatures for a live exchange.
 
 **1. Hello**
 
@@ -885,14 +885,14 @@ The reference implementation's test-suite ([`reference/typescript/test`](../refe
 POST /ainp/v1/hello HTTP/1.1
 Host: api.opcmenu.com
 AINP-Version: 0.1
-AINP-Node: https://lianlian.ai
+AINP-Node: https://agent-me.cn
 AINP-Key: k-2026-12
 AINP-Timestamp: 1796817600
 AINP-Nonce: 3q2-7wAAAAAAAAAAAAAAAA
 AINP-Signature: 0n5c…Qw
 Content-Type: application/json; charset=utf-8
 
-{"manifestUrl":"https://lianlian.ai/.well-known/ainp.json"}
+{"manifestUrl":"https://agent-me.cn/.well-known/ainp.json"}
 ```
 
 <!-- schema: HelloResponse -->
@@ -909,7 +909,7 @@ HTTP/1.1 200 OK
 POST /ainp/v1/intents HTTP/1.1
 …signature headers…
 
-{"intent":{"id":"in_5f0c9a7e2b8d4c1fa3e6","type":"talent","title":"找能做微信小程序的开发者，给 OPC 社区做活动报名系统","tags":["小程序","活动报名"],"requester":{"handle":"h_Pq3sV0mXc9LrT2bYw8nKa1@lianlian.ai","displayName":"林一","headline":"OPC 社区主理人"},"visibility":"broadcast","createdAt":"2026-12-09T12:00:00Z","expiresAt":"2026-12-12T12:00:00Z"},"maxCandidates":3}
+{"intent":{"id":"in_5f0c9a7e2b8d4c1fa3e6","type":"talent","title":"找能做微信小程序的开发者，给 OPC 社区做活动报名系统","tags":["小程序","活动报名"],"requester":{"handle":"h_Pq3sV0mXc9LrT2bYw8nKa1@agent-me.cn","displayName":"林一","headline":"OPC 社区主理人"},"visibility":"broadcast","createdAt":"2026-12-09T12:00:00Z","expiresAt":"2026-12-12T12:00:00Z"},"maxCandidates":3}
 ```
 
 <!-- schema: SubmitIntentResponse -->
@@ -926,22 +926,22 @@ HTTP/1.1 200 OK
 POST /ainp/v1/channels HTTP/1.1
 …signature headers…
 
-{"requestId":"7c1d4c0e-6a54-4f0c-9b9e-1f2f7a0c3d11","from":{"handle":"h_Pq3sV0mXc9LrT2bYw8nKa1@lianlian.ai","displayName":"林一"},"to":"h_nTczYLqNYahlIWiKuHGLk6@opcmenu.com","intentId":"in_5f0c9a7e2b8d4c1fa3e6","opener":{"text":"你好！方便聊聊活动报名小程序吗？"}}
+{"requestId":"7c1d4c0e-6a54-4f0c-9b9e-1f2f7a0c3d11","from":{"handle":"h_Pq3sV0mXc9LrT2bYw8nKa1@agent-me.cn","displayName":"林一"},"to":"h_nTczYLqNYahlIWiKuHGLk6@opcmenu.com","intentId":"in_5f0c9a7e2b8d4c1fa3e6","opener":{"text":"你好！方便聊聊活动报名小程序吗？"}}
 ```
 
 <!-- schema: ChannelResponse -->
 ```http
 HTTP/1.1 201 Created
 
-{"channel":{"id":"ch_kpB2H5d7KfpMWf_MG4mx5Q","host":"https://opcmenu.com","origin":"https://lianlian.ai","from":{"handle":"h_Pq3sV0mXc9LrT2bYw8nKa1@lianlian.ai","displayName":"林一"},"to":"h_nTczYLqNYahlIWiKuHGLk6@opcmenu.com","intentId":"in_5f0c9a7e2b8d4c1fa3e6","state":"open","createdAt":"2026-12-09T12:01:00Z","updatedAt":"2026-12-09T12:01:00Z"}}
+{"channel":{"id":"ch_kpB2H5d7KfpMWf_MG4mx5Q","host":"https://opcmenu.com","origin":"https://agent-me.cn","from":{"handle":"h_Pq3sV0mXc9LrT2bYw8nKa1@agent-me.cn","displayName":"林一"},"to":"h_nTczYLqNYahlIWiKuHGLk6@opcmenu.com","intentId":"in_5f0c9a7e2b8d4c1fa3e6","state":"open","createdAt":"2026-12-09T12:01:00Z","updatedAt":"2026-12-09T12:01:00Z"}}
 ```
 
-**4. Reply** — now `独行录` calls `连连AI`.
+**4. Reply** — now `独行录` calls `AgentMe (连连AI)`.
 
 <!-- schema: SendMessageRequest -->
 ```http
-POST /ainp/v1/channels/ch_kpB2H5d7KfpMWf_MG4mx5Q/messages HTTP/1.1
-Host: lianlian.ai
+POST /api/ainp/v1/channels/ch_kpB2H5d7KfpMWf_MG4mx5Q/messages HTTP/1.1
+Host: agent-me.cn
 AINP-Node: https://opcmenu.com
 …signature headers…
 
@@ -961,17 +961,19 @@ HTTP/1.1 202 Accepted
 
 How the concepts of the two founding platforms map onto AINP (illustrative):
 
-| AINP | 独行录 (opcmenu) | 连连AI |
+| AINP | 独行录 (opcmenu) | AgentMe (连连AI) |
 |---|---|---|
-| Node | opcmenu.com | 连连AI platform |
-| Member | User (App / Web / Mini-program / MCP agent) | User with a digital-twin card |
-| Card | 名片 (`get_my_card`): nickname, bio, `canOffer`, personas, location | 名片 / passport card: basic info, abilities, needs |
-| `canOffer` / `seeking` | `canOffer` / "在找什么" | 能力 / 需求 |
-| Intent | Need (需求互换): `EXPERIENCE`, `QA`, `RESOURCE`, `COLLAB`, `FINANCING`, `CHAT`, `GIG`, `OTHER` → `service`, `question`, `resource`, `collaboration`, `financing`, `chat`, `talent`, `other` | 发帖 (post) |
+| Node | `https://opcmenu.com` | `https://agent-me.cn` with proposed endpoint `https://agent-me.cn/api/ainp/v1` |
+| Member | User (App / Web / Mini-program / MCP agent) | `users` joined to `user_card_profiles` by `users.id = user_id`. Local MCP entry point at `https://agent-me.cn/mcp` |
+| Card | 名片 (`get_my_card`): nickname, bio, `canOffer`, personas, location | Approved `users.display_name`, `avatar_url` and `bio`. Map `identity_text` → `headline`, `city` → `location.city`, `tags_json` → `tags` and `professions_json` → `roles` |
+| `canOffer` / `seeking` | `canOffer` / "在找什么" | Public, matching-enabled text in `offers_json` / `looking_json` |
+| Intent | Need (需求互换): `EXPERIENCE`, `QA`, `RESOURCE`, `COLLAB`, `FINANCING`, `CHAT`, `GIG`, `OTHER` → `service`, `question`, `resource`, `collaboration`, `financing`, `chat`, `talent`, `other` | Published, unfolded `posts` joined to active public `matching_supply_demand_items` on `post_id` and author. Send only the approved title and need text to the selected peer |
 | Host-side matching | Central recommender + LLM pair judge + personal agents | Local ranking and personal-agent scoring with private context kept on the host |
-| Channel | `contact_need` → `conversationId` → `send_message` | Agent-assisted drafts in the app, with member review and confirmation |
-| `channelAcceptance` | `auto` (opening a conversation is immediate, bounded by daily quotas) | `member_consent` or `auto` |
+| Channel | `contact_need` → `conversationId` → `send_message` | Map `(host, channel.id)` to a local `negotiations.id`. Store approved and delivered messages in `negotiation_messages` |
+| `channelAcceptance` | `auto` (opening a conversation is immediate, bounded by daily quotas) | `member_consent` in the pilot. The member reviews the recipient and exact outgoing text |
 | `quota_exceeded` + `exits` | Daily opener quota (429) with exits (invite link, redeem) | — |
+
+The pilot keeps AINP consent and delivery state separate from local deal confirmation. Deduplicate by `(negotiation_id, sender_id, client_message_id)` with a non-null local sender. Keep `contacts_json`, `phone`, `email`, `ai_answer`, `agent_memory_documents`, `agent_memories` and private or recalled messages local. The proposed AINP routes require deployment, including the manifest at `https://agent-me.cn/.well-known/ainp.json`.
 
 See [docs/integration-guide.md](../docs/integration-guide.md) for a step-by-step integration plan.
 

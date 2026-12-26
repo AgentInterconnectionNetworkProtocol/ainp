@@ -124,7 +124,7 @@ const { intent, results } = await node.broadcastIntent(memberId, {
 
 Check each result for `error` independently. Persist every attempted destination. A timeout can mean the peer stored the intent and the receipt was lost. On withdrawal stop all queued submissions and call `withdrawIntent(peer, intent.id)` for each destination, including timeouts.
 
-Merge `results[].candidates` into your own ranking. Remote scores are host-relative: calibrate per peer, e.g. multiply by the peer's reply rate from `node.peerStats()`, and label remote candidates in the UI ("from 连连AI").
+Merge `results[].candidates` into your own ranking. Remote scores are host-relative: calibrate per peer, e.g. multiply by the peer's reply rate from `node.peerStats()`, and label remote candidates in the UI ("from AgentMe (连连AI)").
 
 ## 6. Storage
 
@@ -159,7 +159,7 @@ Use `await listAinpTools(tools)` for each `tools/list` request. The directory to
 
 ## Appendix: mapping for the founding platforms
 
-These mappings illustrate the adapters. No production keys or live endpoints are included.
+These mappings describe a proposed pilot. A platform homepage or existing MCP service does not imply that an AINP node is live.
 
 ### 独行录 (opcmenu)
 
@@ -173,13 +173,16 @@ These mappings illustrate the adapters. No production keys or live endpoints are
 | Free-text PII scrubbing for the agent surface | Card scrubbing (`src/privacy/scrub.ts` is a port) |
 | Match preferences / pause icebreak | discoverability opt-in, `member_unavailable` |
 
-### 连连AI
+### AgentMe (连连AI)
 
-| 连连AI concept | AINP |
+Use `https://agent-me.cn` as the proposed node ID. Forward `/.well-known/ainp.json` from that origin and preserve the signed path under `https://agent-me.cn/api/ainp/v1`. The member-facing MCP service at `https://agent-me.cn/mcp` is separate. The pilot uses isolated test origins and synthetic rows.
+
+| Local data | AINP projection |
 |---|---|
-| 名片 / 通行证：基础信息、能力、需求 | Card (`canOffer` = 能力, `seeking` = 需求) |
-| 发帖 → 平台推荐与个人 Agent 匹配 | `broadcastIntent` and `matchIntent` can combine platform ranking with local private-context scores. Keep private notes out of cards and reasons |
-| Agent 协助沟通与本人确认 | Draft locally, obtain the member's confirmation and call `openChannel` or `sendMessage`. Use `respondToChannel` for the recipient's decision |
-| 首页个性化推荐人 / 帖子 | optional `directory` + broadcast intents feed |
-| MCP 登录（个人 Agent 接入） | Agent binding (spec §11) |
-| 观察等第三方账号互通 | orthogonal; AINP does not require shared accounts |
+| `users.id = user_card_profiles.user_id` | Require cross-platform opt-in. Map `display_name`, an approved public HTTPS `avatar_url` and `bio` to `displayName`, `avatarUrl` and `bio`. Local user IDs never become handles. |
+| `user_card_profiles` | `identity_text` → `headline`, `city` → `location.city`, `tags_json` → `tags`, `professions_json` → `roles`. Parse text-encoded JSON arrays. Only public, active `text` from `offers_json` and `looking_json` becomes `canOffer` and `seeking`. Omit private, disabled or malformed items. |
+| `posts` + `matching_supply_demand_items` | Join by `post_id` and `user_id`. Require a published, unfolded demand with a public, active `need` and `source_active`. Confirm the destination, title, need text, type and visibility. Default to `match_only`. Keep raw content, conditions and extraction evidence local. |
+| `negotiations` | Bind `(host, channel.id)` to a local conversation and peer handle to a local sender. Both participants must have local user IDs. Manage `member_consent` separately from the business outcome. A channel closing does not confirm a deal. |
+| `negotiation_messages` | Insert once per `(negotiation_id, sender_id, client_message_id)`. The pilot uses a stable 64-character digest of the wire message ID and a non-null sender. Keep `visible_to`-restricted and recalled rows local. Only send the exact text the member approved. |
+
+Never project `contacts_json`, `phone`, `email`, `ai_answer`, `agent_memory_documents` or `agent_memories` into cards, drafts, match reasons or logs. Personal agents may score locally. Maintain explicit grants per partner, check blocks at invitation time and persist the local ID mappings along with delivery receipts when integrating a database.

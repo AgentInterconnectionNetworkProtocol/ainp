@@ -20,7 +20,9 @@ const routes: Record<string, [string | null, string]> = {
 };
 const seen = new Set<string>();
 const capture: typeof fetch = async (url, options) => {
-  const path = new URL(String(url)).pathname.replace(/^\/ainp\/v1/, '').replace(/^\/(intents|channels)\/[^/]+/, '/$1/:id');
+  const path = new URL(String(url)).pathname
+    .replace(/^(?:\/api)?\/ainp\/v1\//, '/')
+    .replace(/^\/(intents|channels)\/[^/]+/, '/$1/:id');
   const route = (options?.method ?? 'GET') + ' ' + path;
   const pair = routes[route];
   assert.ok(pair, route);
@@ -35,7 +37,7 @@ const capture: typeof fetch = async (url, options) => {
 
 const net = await startDemoNetwork({ basePort: 7801, fetch: capture });
 const a = net.duxinglu.node;
-const b = net.lianlian.node;
+const b = net.agentMe.node;
 try {
   await a.hello(b.id);
   await b.hello(a.id);
@@ -57,7 +59,7 @@ try {
   ];
   await a.sendFeedback(b.id, events);
   await a.sendFeedback(b.id, events);
-  assert.equal(net.lianlian.platform.feedback.length, 1);
+  assert.equal(net.agentMe.platform.feedback.length, 1);
   await a.withdrawIntent(b.id, intent.id);
   await assert.rejects(a.client.call(b.id, 'POST', '/intents', { intent }), { code: 'conflict' });
   await a.closeChannel(ch.id, 'dx-u3');
