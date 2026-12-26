@@ -17,14 +17,15 @@ export class PilotError extends Error {
 }
 
 function requireBasic(profiles: Manifest['profiles']) {
-  if (basic.profiles.some((p) => profiles[p] !== AINP_VERSION)) throw new PilotError('basic_profiles_required');
+  const [major, minor] = AINP_VERSION.split('.');
+  for (const p of basic.profiles) {
+    const [theirMajor, theirMinor] = (profiles[p] ?? '').split('.');
+    if (theirMajor !== major || !(Number(theirMinor) >= Number(minor))) throw new PilotError('basic_profiles_required');
+  }
 }
 
-export function checkManifest(manifest: Manifest, endpoint: string) {
-  if (manifest.endpoint !== endpoint) throw new PilotError('unexpected_endpoint');
-  if (manifest.policy.peering !== 'allowlist' || manifest.policy.channelAcceptance !== 'member_consent') {
-    throw new PilotError('pilot_policy_required');
-  }
+export function checkManifest(manifest: Manifest, endpoint?: string) {
+  if (endpoint && manifest.endpoint !== endpoint) throw new PilotError('unexpected_endpoint');
   if (!manifest.keys.some((k) => !k.notAfter || Date.parse(k.notAfter) > Date.now())) {
     throw new PilotError('no_active_key');
   }
@@ -47,6 +48,7 @@ export class Report {
   readonly mode: 'local' | 'remote';
   readonly checks: Check[] = [];
   readonly metrics: Record<string, number | null> = {};
+  peer?: Pick<Manifest['policy'], 'peering' | 'channelAcceptance'> & { profiles: HelloResponse['profiles'] };
   /** Only an unconfirmed withdrawal exposes the random test ID needed for cleanup. */
   cleanupIntentId?: string;
 
@@ -71,6 +73,7 @@ export class Report {
     return {
       mode: this.mode, ok: this.checks.length > 0 && !this.checks.some((c) => c.status === 'fail'),
       checks: this.checks, metrics: this.metrics,
+      ...(this.peer ? { peer: this.peer } : {}),
       ...(this.cleanupIntentId ? { cleanupIntentId: this.cleanupIntentId } : {}),
     };
   }

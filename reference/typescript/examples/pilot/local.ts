@@ -290,7 +290,7 @@ export async function runLocal(report: Report) {
   }
   try {
     const [am, dx, control] = await report.check('loopback', async () => [await bind(), await bind(), await bind()] as const);
-    const adapter = new AgentMeAdapter(agentMeRows(), dx.origin, [lin, chen]);
+    const adapter = new AgentMeAdapter(agentMeRows(), am.origin, [lin, chen]);
     const duxinglu = duxingluPilot();
     const optIn = new Set([am.origin, dx.origin]);
     const start = (listener: typeof am, name: string, platform: Side['adapter'], path: string) => {
@@ -323,7 +323,10 @@ export async function runLocal(report: Report) {
     });
     await report.check('bilateral_hello', async () => {
       for (const [origin, host] of [[a, b], [b, a]] as const) {
-        checkManifest(await origin.client.getManifest(host.id), host.endpoint);
+        const manifest = await origin.client.getManifest(host.id);
+        checkManifest(manifest, host.endpoint);
+        assert.equal(manifest.policy.peering, basic.policy.peering);
+        assert.equal(manifest.policy.channelAcceptance, basic.policy.channelAcceptance);
         const hello = await origin.hello(host.id);
         checkHello(hello);
         assert.deepEqual(Object.keys(hello.profiles).sort(), ['channel', 'core', 'intent']);
@@ -336,7 +339,7 @@ export async function runLocal(report: Report) {
 
     await exercise(report, wire, 'agentme_to_duxinglu',
       { node: a, adapter, member: lin }, { node: b, adapter: duxinglu, member: 'dx-u1' },
-      adapter.draft(lin, post, b.id, 'broadcast'), '阿青', third);
+      adapter.draft(lin, post, 'broadcast'), '阿青', third);
     await exercise(report, wire, 'duxinglu_to_agentme',
       { node: b, adapter: duxinglu, member: 'dx-u3' }, { node: a, adapter, member: chen },
       { ...duxingluDraft({ type: 'FINANCING', title: '寻找 AI 种子轮融资' }), visibility: 'broadcast' }, '陈总', third);

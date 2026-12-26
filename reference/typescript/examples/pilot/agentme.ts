@@ -4,7 +4,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import {
-  AinpError, keywordMatch, scrubContacts, type AinpNode, type Card, type Channel, type Intent,
+  AinpError, keywordMatch, scrubContacts, type AinpNode, type Card, type Channel, type ChannelDecision, type Intent,
   type IntentDraft, type LocalCard, type Message, type PlatformAdapter,
 } from '../../src/index.ts';
 import { scrubLocalCard } from '../../src/privacy/scrub.ts';
@@ -113,16 +113,16 @@ interface Binding {
 
 export class AgentMeAdapter extends BroadcastFeed implements PlatformAdapter {
   readonly rows: AgentMeRows;
-  readonly peer: string;
+  readonly home: string;
   readonly optedIn = new Set<string>();
   readonly blocks = new Map<string, Set<string>>();
   #remoteUsers = new Map<string, string>();
   #channels = new Map<string, Binding>();
 
-  constructor(rows: AgentMeRows, peer: string, optedIn: string[] = []) {
+  constructor(rows: AgentMeRows, home: string, optedIn: string[] = []) {
     super();
     this.rows = rows;
-    this.peer = peer;
+    this.home = home;
     for (const id of optedIn) this.optedIn.add(id);
   }
 
@@ -142,7 +142,8 @@ export class AgentMeAdapter extends BroadcastFeed implements PlatformAdapter {
   }
 
   async canContact({ memberId, peer, from }: { memberId: string; peer: string; from: Card }) {
-    return peer === this.peer && this.optedIn.has(memberId) && !this.blocks.get(memberId)?.has(from.handle);
+    // AinpNode authenticates the caller and negotiates profiles. This layer checks member choices.
+    return peer !== this.home && this.optedIn.has(memberId) && !this.blocks.get(memberId)?.has(from.handle);
   }
 
   async matchIntent(intent: Intent, ctx: { peer: string; limit: number }) {
@@ -155,9 +156,10 @@ export class AgentMeAdapter extends BroadcastFeed implements PlatformAdapter {
     return keywordMatch(intent, candidates, ctx.limit);
   }
 
-  /** A preview for member review. The caller supplies the approved destination and visibility. */
-  draft(memberId: string, postId: string, peer: string, visibility: Intent['visibility'] = 'match_only'): IntentDraft {
-    if (peer !== this.peer || !this.optedIn.has(memberId)) throw new AinpError('peer_not_allowed', 'missing grant');
+  /** Local preview only. Pass the member-approved destination(s) to submitIntent or broadcastIntent. */
+  draft(memberId: string, postId: string, visibility: Intent['visibility'] = 'match_only'): IntentDraft {
+    if (!this.optedIn.has(memberId)) throw new AinpError('peer_not_allowed', 'missing grant');
+    if (visibility !== 'match_only' && visibility !== 'broadcast') throw new AinpError('bad_request', 'invalid visibility');
     const post = this.rows.posts.find((p) => p.id === postId && p.user_id === memberId);
     const need = this.rows.matching_supply_demand_items.find((n) => n.post_id === postId && n.user_id === memberId);
     if (!post || post.type !== 'demand' || post.status !== 'published' || post.admin_folded !== false
@@ -175,12 +177,13 @@ export class AgentMeAdapter extends BroadcastFeed implements PlatformAdapter {
 
   // The foreign keys in negotiations and negotiation_messages refer to users.id.
   // A synthetic local participant represents a remote handle, with no discovery grant.
-  #remoteUser(handle: string): string {
-    const previous = this.#remoteUsers.get(handle);
+  #remoteUser(peer: string, handle: string): string {
+    const key = JSON.stringify([peer, handle]);
+    const previous = this.#remoteUsers.get(key);
     if (previous) return previous;
     const id = randomUUID();
     this.rows.users.push({ id, username: 'ainp_' + id, display_name: '跨平台成员', avatar_url: '', bio: null, phone: null, email: null });
-    this.#remoteUsers.set(handle, id);
+    this.#remoteUsers.set(key, id);
     return id;
   }
 
@@ -189,6 +192,8 @@ export class AgentMeAdapter extends BroadcastFeed implements PlatformAdapter {
   }
 
   #bind(ch: Channel, memberId: string): Binding {
+    const incoming = ch.host === this.home;
+    if (incoming === (ch.origin === this.home)) throw new AinpError('peer_not_allowed', 'expected one local participant');
     const existing = this.binding(ch);
     if (existing) {
       if (existing.memberId !== memberId) throw new AinpError('conflict', 'local participant mismatch');
@@ -196,9 +201,7 @@ export class AgentMeAdapter extends BroadcastFeed implements PlatformAdapter {
       if (existing.state === 'pending' || (existing.state === 'open' && ch.state === 'closed')) existing.state = ch.state;
       return existing;
     }
-    const incoming = ch.origin === this.peer;
-    if (!incoming && ch.host !== this.peer) throw new AinpError('peer_not_allowed', 'unexpected partner');
-    const remoteId = this.#remoteUser(incoming ? ch.from.handle : ch.to);
+    const remoteId = incoming ? this.#remoteUser(ch.origin, ch.from.handle) : this.#remoteUser(ch.host, ch.to);
     const negotiation = {
       id: randomUUID(), title: '跨平台会话', status: 'negotiating', post_id: null,
       initiator_id: incoming ? remoteId : memberId, responder_id: incoming ? memberId : remoteId,
@@ -228,16 +231,16 @@ export class AgentMeAdapter extends BroadcastFeed implements PlatformAdapter {
     });
   }
 
-  async onChannelRequest({ channel, memberId, opener }: { channel: Channel; memberId: string; opener: Message }) {
+  async onChannelRequest({ channel, memberId, opener }: { channel: Channel; memberId: string; opener: Message }): Promise<ChannelDecision> {
     this.#append(this.#bind(channel, memberId), opener, 'in');
-    return 'pending' as const;
+    return 'pending';
   }
 
   async onMessage({ channel, memberId, message }: { channel: Channel; memberId: string; message: Message }) {
     this.#append(this.#bind(channel, memberId), message, 'in');
   }
 
-  async onChannelState({ channel, memberId }: { channel: Channel; memberId: string }) {
+  async onChannelState({ channel, memberId }: { channel: Channel; memberId: string; initial?: boolean }) {
     this.#bind(channel, memberId);
   }
 

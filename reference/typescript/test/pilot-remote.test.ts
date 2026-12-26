@@ -11,13 +11,16 @@ import {
 } from '../src/index.ts';
 
 const self = 'https://home.example', peer = 'https://partner.example';
-const endpoint = 'https://api.partner.example/ainp/v1';
+const endpoint = 'https://hub.partner.example/routes/test-9';
+const homeEndpoint = 'https://edge.home.example/partners/messages/v1';
 
 async function sandbox(t: TestContext, opts: {
   pending?: boolean;
   losePost?: boolean;
   lostDeletes?: number;
   empty?: boolean;
+  open?: boolean;
+  noChannel?: boolean;
   manifest?: (m: Manifest, fetchNumber: number) => void;
 } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'ainp-pilot-'));
@@ -26,7 +29,8 @@ async function sandbox(t: TestContext, opts: {
   const pem = join(dir, 'pilot.pem');
   await writeFile(pem, exportPrivateKeyPem(key.privateKey), { mode: 0o600 });
   const env = {
-    AINP_PEER_URL: peer, AINP_NODE_URL: self, AINP_PEER_ENDPOINT: endpoint,
+    AINP_PEER_URL: peer, AINP_NODE_URL: self, AINP_ENDPOINT: homeEndpoint,
+    AINP_BLOCKED_HOSTS: 'DEPLOY.example, api.deploy.example', AINP_ALLOWLIST: peer,
     AINP_HANDLE_SECRET: 'PRIVATE-SECRET-ONLY-IN-LOCAL-ADAPTER', AINP_KEY_FILE: pem, AINP_KEY_ID: key.id,
   };
   const partnerListener = await loopback();
@@ -41,11 +45,16 @@ async function sandbox(t: TestContext, opts: {
     const method = init?.method ?? 'GET';
     traffic.push(method + ' ' + String(url));
     assert.equal(init?.redirect, 'error');
-    const target = origin === self ? home :
+    const target = origin === self || origin === new URL(homeEndpoint).origin ? home :
       origin === peer || origin === new URL(endpoint).origin ? partnerListener.origin : '';
     assert.ok(target.startsWith('http://127.0.0.1:'));
     if (init?.body) assertPublicPayload(String(init.body));
     const response = await fetch(target + pathname, init);
+    if (opts.noChannel && pathname.endsWith('/hello')) {
+      const body = await response.json() as { profiles: Manifest['profiles'] };
+      delete body.profiles.channel;
+      return Response.json(body);
+    }
     if (origin === peer && pathname === MANIFEST_PATH && opts.manifest) {
       const copy = await response.json() as Manifest;
       opts.manifest(copy, ++discoveries);
@@ -68,6 +77,7 @@ async function sandbox(t: TestContext, opts: {
   if (opts.empty) adapter.members.clear();
   const partner = new AinpNode({
     ...basic, node: peer, name: '独行录', endpoint, adapter, handleSecret: 'test-only',
+    ...(opts.open ? { policy: { peering: 'open', channelAcceptance: 'auto' } as const } : {}),
     fetch: transport, acceptPeer: (m) => !opts.pending && m.node === self,
   });
   partnerListener.mount(partner.handler);
@@ -91,7 +101,7 @@ test('remote mode uses two signed nodes behind loopback proxies and cleans up it
   assert.equal(result.metrics.candidatesReceived, 1);
   assert.equal(result.checks.find((c) => c.name === 'bilateral_channels')?.status, 'skip');
   assert.equal((await partner.store.getPeer(self))?.status, 'accepted');
-  assert.equal((await partner.store.getPeer(self))?.manifest.endpoint, self + '/api/ainp/v1');
+  assert.equal((await partner.store.getPeer(self))?.manifest.endpoint, homeEndpoint);
   assert.equal(traffic.filter((row) => row === 'GET ' + self + MANIFEST_PATH).length, 2);
   assert.equal(sent.length, 1);
   const { intent, maxCandidates } = sent[0]!;
@@ -125,8 +135,9 @@ test('pending approval does not send an intent and local configuration failures 
   let calls = 0;
   const never = async (): Promise<never> => { calls++; throw new Error('should not run'); };
   for (const change of [
-    { AINP_PEER_URL: 'http://peer.example' }, { AINP_NODE_URL: peer }, { AINP_PEER_URL: 'https://agent-me.cn' },
-    { AINP_PEER_URL: 'https://opcmenu.com' }, { AINP_PEER_ENDPOINT: 'https://api.opcmenu.com/ainp/v1' },
+    { AINP_PEER_URL: 'http://peer.example' }, { AINP_NODE_URL: peer }, { AINP_NODE_URL: 'https://deploy.example.' },
+    { AINP_PEER_URL: 'https://DEPLOY.example' }, { AINP_PEER_ENDPOINT: 'https://api.deploy.example/v1' },
+    { AINP_ALLOWLIST: '' }, { AINP_ALLOWLIST: 'https://another.example' }, { AINP_ENDPOINT: 'http://home.example/a' },
     { AINP_PEER_ENDPOINT: 'https://me@other.example/api' }, { AINP_NODE_URL: '' }, { AINP_PORT: '-5' },
     { AINP_KEY_FILE: '' }, { AINP_HANDLE_SECRET: 'short' }, { AINP_KEY_FILE: env.AINP_KEY_FILE + '.missing' },
   ]) {
@@ -139,14 +150,14 @@ test('pending approval does not send an intent and local configuration failures 
   assert.equal(calls, 0);
 });
 
-test('remote preflight validates identity, Basic, live keys, consent and the pinned endpoint before hello', async (t) => {
+test('remote preflight validates identity, Basic, live keys and endpoint admission before hello', async (t) => {
   for (const change of [
     (m: Manifest) => { m.node = 'https://wrong.example'; },
     (m: Manifest) => { delete m.profiles.channel; },
     (m: Manifest) => { m.keys[0]!.notAfter = '2000-01-01T00:00:00Z'; },
-    (m: Manifest) => { m.policy.channelAcceptance = 'auto'; },
-    (m: Manifest) => { m.policy.peering = 'open'; },
-    (m: Manifest) => { m.endpoint = 'https://other.example/ainp/v1'; },
+    (m: Manifest) => { m.endpoint = 'https://api.deploy.example/test'; },
+    (m: Manifest) => { m.endpoint = homeEndpoint; },
+    (m: Manifest) => { m.profiles.intent = '0.0'; },
   ]) {
     const { run, traffic } = await sandbox(t, { manifest: change });
     const result = await run();
@@ -154,6 +165,27 @@ test('remote preflight validates identity, Basic, live keys, consent and the pin
     assert.equal(result.checks.at(-1)?.name, 'peer_manifest');
     assert.ok(traffic.every((request) => request.startsWith('GET ')));
   }
+});
+
+test('remote Basic accepts different policies and negotiates newer minor versions without a path hint', async (t) => {
+  const { run, traffic } = await sandbox(t, { open: true, manifest: (m) => { m.profiles.intent = '0.2'; } });
+  const result = await run();
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.ok(traffic.includes('POST ' + endpoint + '/hello'));
+  assert.deepEqual(result.peer, {
+    peering: 'open', channelAcceptance: 'auto', profiles: { core: '0.1', intent: '0.1', channel: '0.1' },
+  });
+});
+
+test('an optional endpoint pin and the actual hello agreement both constrain the pilot', async (t) => {
+  const { env, run, traffic } = await sandbox(t, { noChannel: true });
+  Object.assign(env, { AINP_PEER_ENDPOINT: 'https://wrong.example/v2' });
+  assert.equal((await run()).checks.at(-1)?.reason, 'unexpected_endpoint');
+  assert.ok(traffic.every((request) => request.startsWith('GET ')));
+  Object.assign(env, { AINP_PEER_ENDPOINT: endpoint });
+  assert.equal((await run()).checks.at(-1)?.reason, 'basic_profiles_required');
+  assert.ok(traffic.includes('POST ' + endpoint + '/hello'));
+  assert.ok(!traffic.includes('POST ' + endpoint + '/intents'));
 });
 
 test('an endpoint change during hello cannot send a signed request outside the configured pilot', async (t) => {

@@ -11,7 +11,7 @@ import type { Channel, Message } from '../src/index.ts';
 const peer = 'https://partner.example';
 function fixture() {
   const db = agentMeRows();
-  const adapter = new AgentMeAdapter(db, peer, [lin, chen]);
+  const adapter = new AgentMeAdapter(db, 'https://local.example', [lin, chen]);
   return { db, adapter, user: db.users[0]!, profile: db.user_card_profiles[0]!, need: db.matching_supply_demand_items[0]! };
 }
 
@@ -49,16 +49,16 @@ test('pilot projects only approved AgentMe fields, including nested item visibil
 
 test('only an active public need on the member’s own published post yields an AgentMe draft', () => {
   const { db, adapter, need } = fixture();
-  const draft = () => adapter.draft(lin, post, peer);
+  const draft = () => adapter.draft(lin, post);
   assert.deepEqual(draft(), { title: db.posts[0]!.title, detail: need.text, type: 'talent', visibility: 'match_only' });
   assertPublicPayload(JSON.stringify(draft()));
-  assert.equal(adapter.draft(lin, post, peer, 'broadcast').visibility, 'broadcast');
-  assert.throws(() => adapter.draft(lin, post, 'https://other.example'), { code: 'peer_not_allowed' });
-  assert.throws(() => adapter.draft(chen, post, peer), { code: 'content_rejected' });
+  assert.equal(adapter.draft(lin, post, 'broadcast').visibility, 'broadcast');
+  assert.throws(() => adapter.draft(lin, post, 'unknown' as 'match_only'), { code: 'bad_request' });
+  assert.throws(() => adapter.draft(chen, post), { code: 'content_rejected' });
   for (const change of [{ status: 'draft' }, { admin_folded: true }, { user_id: chen }, { type: 'community' }]) {
     const { db, adapter } = fixture();
     Object.assign(db.posts[0]!, change);
-    assert.throws(() => adapter.draft(lin, post, peer), { code: 'content_rejected' });
+    assert.throws(() => adapter.draft(lin, post), { code: 'content_rejected' });
   }
   for (const change of [
     { source_active: false }, { status: 'paused' }, { visibility: 'private' }, { direction: 'offer' },
@@ -66,7 +66,7 @@ test('only an active public need on the member’s own published post yields an 
   ]) {
     const { adapter, need } = fixture();
     Object.assign(need, change);
-    assert.throws(() => adapter.draft(lin, post, peer), { code: 'content_rejected' });
+    assert.throws(() => adapter.draft(lin, post), { code: 'content_rejected' });
   }
   adapter.optedIn.clear();
   assert.throws(draft, { code: 'peer_not_allowed' });
