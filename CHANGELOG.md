@@ -9,6 +9,7 @@ All notable changes to the AINP specification and the reference implementation.
 - Enforce negotiated profiles, check allowlist admission before discovery on non-handshake requests and bound discovery and replay caches. Support overlapping verification keys during rotation.
 - Custom stores must persist withdrawal markers and return only newly inserted feedback events from `addFeedback`. Host adapters receive the initial effective state after storage. See the [integration guide](docs/integration-guide.md#6-storage).
 - Separate the [Basic pilot](docs/pilot.zh-CN.md) from directory and feedback checks.
+- Discover peer API prefixes from manifests, support multiple admitted peers and provide a [standalone Basic sandbox](docs/sandbox.zh-CN.md) with a loopback Python interoperability check.
 
 ## [0.1.0] — 2026-12 (working draft)
 

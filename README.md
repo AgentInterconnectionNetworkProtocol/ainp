@@ -73,6 +73,10 @@ The demo starts three local nodes, 独行录, AgentMe (连连AI) and a small OPC
 
 The [Basic pilot](reference/typescript/README.md#stage-1-pilot) uses opt-in synthetic members, allowlisted peers and explicit invitation acceptance in both directions. It checks the inbox after lost receipts, concurrent closure, withdrawal and private-field filtering.
 
+### Connect another implementation
+
+Run `node examples/sandbox.ts --local` in `reference/typescript` to keep a synthetic Basic host listening on loopback. Any implementation can start from its public `/.well-known/ainp.json`. Resolve each API against the advertised `endpoint` and use the profiles returned by the handshake. The [test host guide](docs/sandbox.zh-CN.md) covers scripted recipients, callbacks, an independent Python peer and a separate HTTPS test deployment. No founding-platform account or database is required.
+
 ### Use it from your AI agent (MCP)
 
 ```json

@@ -24,6 +24,8 @@ node --test --test-concurrency=1 "test/**/*.test.ts"
 
 第二条命令单独运行 [Stage 1 双向验收](docs/pilot.zh-CN.md)。双方都按白名单接入，邀请需本人同意。脚本只用合成数据，输出 JSON 报告，并在检查失败时返回非零退出码。
 
+**第三方接入**　在 `reference/typescript` 下运行 `node examples/sandbox.ts --local` 即可启动[常驻测试节点](docs/sandbox.zh-CN.md)。从节点清单读取 API 地址，用标准签名 HTTP 请求即可测试。可以用自己的代码，也可以从仓库根目录运行[独立 Python 客户端](scripts/check-interop.py)。全程使用合成数据，无需两家发起平台的账号。
+
 ## 两种找人方式
 
 ![平台间只交换所需信息](docs/images/islands-to-network.svg)

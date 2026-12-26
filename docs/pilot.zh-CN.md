@@ -4,6 +4,8 @@
 
 本页是一份试点建议。代码使用虚构成员和回环地址，不能据此认定两个线上平台已经接通。字段、路由和错误码以 [AINP 0.1 规范](../spec/ainp-0.1.md) 为准。
 
+如果你正在接入其他平台，或希望让合作方独立调试，请直接用[通用测试节点与第三方接入指南](sandbox.zh-CN.md)。下面的字段映射和试点角色仅用于演示。每个平台自行选择数据结构和匹配方式。
+
 ## 先看一次完整演示
 
 在项目根目录执行以下命令。使用 Node.js 22.18 或 24 系列。
@@ -89,16 +91,20 @@ JSON 报告中 `mode=local` 表示本机模拟，`checks` 逐项记录结果，`
 
 ### 远端测试节点的基础互通
 
-双方先交换专用测试节点的 HTTPS 源站、API 根路径、公钥标识和放行的测试账号。只允许合成成员参与匹配。本方应将测试根域的 `/.well-known/ainp.json` 与 `/api/ainp/v1/*` 原样转发至 `127.0.0.1:7102`。保留 HTTP 方法、路径、查询串、签名头和正文，禁用重定向与清单缓存。对端须将本方测试源站加入白名单，并允许本方从外部访问两边的清单。
+使用本节的主动检查时，双方只需先交换专用测试节点的 HTTPS 源站，确认只使用合成测试成员。按双方各自的准入策略授权。本方应将测试根域的 `/.well-known/ainp.json` 与 `AINP_ENDPOINT` 对应的 API 路径原样转发至 `127.0.0.1:7102`。保留 HTTP 方法、路径、查询串、签名头和正文，禁用重定向与清单缓存。主动检查会暂时占用本地监听端口，请与常驻沙箱分开配置节点和端口。
 
-以下变量仅作示例，`.example` 需换为双方约定的测试地址。`AINP_PEER_URL` 同时指定唯一允许的对端。对端 API 默认使用该源站下的 `/ainp/v1`，跨域或其他路径必须明确配置 `AINP_PEER_ENDPOINT`。脚本拒绝双方已知的官网、API 和 MCP 正式域名。测试环境仍须自行限制网络出口。
+以下变量仅作示例，`.example` 需换为双方约定的测试地址。主动检查每次选取一个 `AINP_PEER_URL`。脚本从对端清单读取 API 地址，并在该次运行中固定它。支持跨域、非默认路径和同一网关上的不同 API 前缀。可选的 `AINP_PEER_ENDPOINT` 用于核对事先约定的地址。
+
+如设置 `AINP_ALLOWLIST` 或 `AINP_ALLOWLIST_FILE`，本次目标必须在名单内。两者只能设置一个，空名单拒绝所有目标。`AINP_BLOCKED_HOSTS` 按主机名精确排除正式服务，请按实际环境填全。部署时仍须限制网络出口。
 
 ```bash
 # 在 reference/typescript 下运行。用子 shell 避免配置影响后面的本地命令。
 (
   export AINP_NODE_URL=https://home.example
+  export AINP_ENDPOINT=https://home.example/api/ainp/v1
   export AINP_PEER_URL=https://partner.example
-  export AINP_PEER_ENDPOINT=https://api.partner.example/ainp/v1
+  export AINP_ALLOWLIST=https://partner.example
+  export AINP_BLOCKED_HOSTS=production.example,api.production.example
   export AINP_PORT=7102
   export AINP_KEY_ID=pilot-1
   export AINP_KEY_FILE="$HOME/.config/ainp/pilot-ed25519.pem"
@@ -109,7 +115,7 @@ JSON 报告中 `mode=local` 表示本机模拟，`checks` 逐项记录结果，`
 
 `AINP_KEY_FILE` 指向仓库外的 Ed25519 私钥文件（PKCS#8 PEM），仅运行账号可读。复跑时保持签名密钥和用于生成联系标识的 `AINP_HANDLE_SECRET` 稳定。不要把私钥或环境变量的值写进报告。
 
-`mode=remote` 依次检查本方公开清单与签名密钥、对端清单与策略、签名握手、一次合成匹配和撤回。握手待审批时停止，获准后再运行。请求为 `match_only`，有效期一小时，最多返回一个候选，空集合也符合协议。即使提交回执丢失也会尝试撤回。正常撤回后验证重复撤回返回 `deleted: false`。临时故障时最多再撤回一次，首次失败仍会记录。若报告出现 `cleanupIntentId`，应由双方用该合成 ID 核实下架情况。
+`mode=remote` 依次检查本方公开清单与签名密钥、对端清单、签名握手、一次合成匹配和撤回。`peer` 记录对端的准入、邀请策略及实际协商出的能力。对端可选择 `open` 或 `allowlist`，也可以选择 `auto` 或 `member_consent`。握手待审批或缺少 Basic 能力时停止。请求为 `match_only`，有效期一小时，最多返回一个候选，空集合也符合协议。即使提交回执丢失也会尝试撤回。正常撤回后验证重复撤回返回 `deleted: false`。临时故障时最多再撤回一次，首次失败仍会记录。若报告出现 `cleanupIntentId`，应由双方用该合成 ID 核实下架情况。
 
 远端模式不会发起邀请、代替成员接受、发送聊天消息或调用可选能力。`bilateral_channels` 标记为 `skip`。远端基础检查成功后，双方仍需用独立测试账号按上表验收收件箱、并发和授权。清单和握手失败时不会提交需求。
 

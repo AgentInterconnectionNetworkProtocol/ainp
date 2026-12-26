@@ -10,6 +10,7 @@ A single-process AINP v0.1 draft node in TypeScript with **zero runtime dependen
 ```bash
 node examples/demo.ts            # three local platforms, full walkthrough
 node examples/pilot-interop.ts --local  # isolated Stage 1 checks, JSON on stdout
+node examples/sandbox.ts --local  # keep a Basic node running on a loopback port
 node examples/mcp-server.ts      # MCP server on stdio for your AI agent
 npm test                         # serial test suite
 node examples/wire.ts            # example JSON Lines from a signed HTTP exchange
@@ -24,7 +25,13 @@ Run `npm run --silent pilot -- --local` for a loopback-only check, even in a she
 
 The JSON report contains `mode`, `ok`, individual `checks` and aggregate `metrics`. The process exits nonzero on failure. Local counts include retries and deliberate failure cases. A zero private-marker count applies to the synthetic fixtures only.
 
-For an agreed **test** peer, follow the [pilot setup](../../docs/pilot.zh-CN.md). Supplying `AINP_PEER_URL` selects the remote checks. They require a separate public test origin, an HTTPS reverse proxy, a stable Ed25519 key, a handle secret and a pre-approved peer endpoint. The script checks the manifests, exchanges a signed hello, submits one synthetic `match_only` intent and withdraws it. It sends no invitations or messages. A remote pass covers only these checks. Coordinated channel tests remain separate.
+For an agreed **test** peer, follow the [pilot setup](../../docs/pilot.zh-CN.md). Supplying `AINP_PEER_URL` selects the active checks. Set the local origin and advertised API using `AINP_NODE_URL` and `AINP_ENDPOINT`. The probe discovers the other API from its manifest, including cross-origin deployments. You may additionally pin it using `AINP_PEER_ENDPOINT`. The probe accepts either invitation policy, requires Basic to be negotiated, sends one synthetic `match_only` intent and withdraws it. It sends no invitations or messages.
+
+## Standalone sandbox
+
+From this directory run `npm run --silent sandbox -- --local`. Read the origin from the first JSON line. Use it for discovery. Run `uv run --with 'cryptography>=42' python scripts/check-interop.py` from the repository root for a separate, self-contained Python check, or append the running loopback origin to check that instance. The Python peer signs its own HTTP requests and verifies the callbacks without importing this SDK.
+
+For a dedicated HTTPS test origin, set `AINP_NODE_URL`, `AINP_ENDPOINT`, `AINP_KEY_FILE` and `AINP_HANDLE_SECRET`, then run `node examples/sandbox.ts` behind a reverse proxy. Admission defaults to an empty allowlist. Configure `AINP_ALLOWLIST` or `AINP_ALLOWLIST_FILE`, or explicitly choose `AINP_PEERING=open` in an isolated test environment. See the [operator and peer guide](../../docs/sandbox.zh-CN.md) for controls, test scenarios and limitations.
 
 ## Layout
 
@@ -37,7 +44,7 @@ For an agreed **test** peer, follow the [pilot setup](../../docs/pilot.zh-CN.md)
 | `src/match/` | Tiny Chinese/English keyword matcher (replace with your recommender) |
 | `src/privacy/` | Contact-detail scrubbing, ported from 独行录 |
 | `src/mcp/` | Dependency-free MCP stdio bridge exposing a node to an agent (§11) |
-| `examples/` | Demo platforms, fictional members, demo network, demo script, MCP server |
+| `examples/` | Demo platforms, fictional members, demo network, pilot, standalone sandbox, MCP server |
 | `test/` | Crypto, network behaviour, MCP bridge |
 
 ## Minimal node

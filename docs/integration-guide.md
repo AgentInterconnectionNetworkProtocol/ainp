@@ -177,7 +177,9 @@ These mappings describe a proposed pilot. A platform homepage or existing MCP se
 
 Use `https://agent-me.cn` as the proposed node ID. Forward `/.well-known/ainp.json` from that origin and preserve the signed path under `https://agent-me.cn/api/ainp/v1`. The member-facing MCP service at `https://agent-me.cn/mcp` is separate. The pilot uses isolated test origins and synthetic rows.
 
-The [in-memory adapter](../reference/typescript/examples/pilot/agentme.ts) models a single approved partner. Run `node examples/pilot-interop.ts --local` from `reference/typescript` to exercise both roles. The invoking application calls `syncLocal` after an acknowledged local operation. Remote requests, messages and state updates arrive via `PlatformAdapter` callbacks. No Prisma client or external database is required.
+The [in-memory adapter](../reference/typescript/examples/pilot/agentme.ts) uses the local node ID to identify the recipient side of each channel. The node authenticates peers and negotiates profiles. The platform checks member consent and blocks, maps each remote identity by (peer, handle), and binds sessions by (host, channel ID). Preview an intent locally with `draft` and pass only member-approved destinations to `submitIntent` or `broadcastIntent`. Call `syncLocal` after acknowledged local actions. Incoming events arrive via `PlatformAdapter` callbacks. No Prisma client or external database is required.
+
+For a bilateral rehearsal run `node examples/pilot-interop.ts --local` in `reference/typescript`. To receive requests from other implementations run the [standalone sandbox](sandbox.zh-CN.md). Only the discovery path is fixed. The advertised API can have a different origin and prefix. Do not apply a platform-specific matcher, row model, route prefix or invitation policy to another node.
 
 | Local data | AINP projection |
 |---|---|
