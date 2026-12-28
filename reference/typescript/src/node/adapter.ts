@@ -1,5 +1,5 @@
 /**
- * The integration surface for a platform (独行录, 连连AI, an OPC community, a dating app, …).
+ * The integration surface for a platform (独行录, AgentMe (连连AI), an OPC community, a dating app, …).
  *
  * AINP only standardises what crosses the wire. How a platform matches, ranks, renders and
  * moderates stays inside the platform — it is expressed here as callbacks.
@@ -39,16 +39,17 @@ export interface PlatformAdapter {
 
   /**
    * Host side (channel profile): a remote member wants to talk to `memberId`.
-   * Return `open` to open immediately, `pending` to wait for the member (then call
-   * `node.respondToChannel` later), or `declined`.
+   * The supplied channel is provisional (pending). Return `open`, `pending` or `declined`.
+   * Member-consent policy overrides an immediate open. Use onChannelState for the saved
+   * decision, and call node.respondToChannel later for a pending request.
    */
   onChannelRequest(e: { channel: Channel; memberId: string; opener: Message; intent?: Intent }): Promise<ChannelDecision>;
 
   /** Both sides: deliver a remote message into the local member's inbox. */
   onMessage(e: { channel: Channel; memberId: string; message: Message; remote?: Card }): Promise<void>;
 
-  /** Both sides: the remote side changed the channel state. */
-  onChannelState?(e: { channel: Channel; memberId: string; reason?: string }): Promise<void>;
+  /** Host: initial decision after storing the opener. Both sides: a remote state change or reconciliation. */
+  onChannelState?(e: { channel: Channel; memberId: string; reason?: string; initial?: boolean }): Promise<void>;
 
   /** Upsert a broadcast by (origin, intent.id). Hide it when intent.expiresAt is reached. */
   onIntentBroadcast?(e: { origin: NodeId; intent: Intent }): Promise<void>;

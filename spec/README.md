@@ -22,7 +22,7 @@ Machine-readable definitions of every wire object live in [`../schemas`](../sche
 From the repository root, use Python 3.9+ in a development environment.
 
 ```sh
-python3 -m pip install 'jsonschema[format-nongpl]>=4.18,<5'
+python3 -m pip install -r scripts/requirements.txt
 python3 scripts/check-schemas.py
 ```
 
@@ -37,8 +37,9 @@ When adding a JSON or HTTP code block, put `<!-- schema: OpenChannelRequest -->`
 Run three local demo nodes to capture a two-way exchange, including a rejected message during consent. The example only uses fictional members. It writes JSON Lines to stdout and stops the nodes on exit. From the project root, in the development environment above, run
 
 ```sh
-node reference/typescript/examples/wire.ts > /tmp/ainp-demo.jsonl
-python3 scripts/check-schemas.py /tmp/ainp-demo.jsonl
+wire=$(mktemp)
+node reference/typescript/examples/wire.ts > "$wire" && python3 scripts/check-schemas.py "$wire"
+rm -f "$wire"
 ```
 
 Each line contains an HTTP method and route, a schema name and a body. Every API definition must appear at least once. Do not capture production messages or keys this way.

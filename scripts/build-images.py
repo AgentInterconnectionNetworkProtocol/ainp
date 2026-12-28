@@ -22,8 +22,8 @@ LOGOS = IMG / "logos"
 FONT = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif"
 MONO = "'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace"
 ORANGE = "#FF6A2C"   # 独行录 brand
-PURPLE = "#6E33FF"   # 连连AI brand (left)
-BLUE = "#0A84FF"     # 连连AI brand (right)
+PURPLE = "#6E33FF"   # AgentMe (连连AI) brand (left)
+BLUE = "#0A84FF"     # AgentMe (连连AI) brand (right)
 INK = "#1B1B2F"
 MUTED = "#6B7280"
 LINE = "#D7DAE3"
@@ -88,7 +88,7 @@ def network_art(ox, oy, scale=1.0):
     P = lambda x, y: (ox + x * s, oy + y * s)
     nodes = [
         ("独行录", P(120, 110), "url(#dx)", ORANGE, 7),
-        ("连连AI", P(390, 95), "url(#ll)", PURPLE, 7),
+        ("AgentMe (连连AI)", P(390, 95), "url(#ll)", PURPLE, 7),
         ("OPC 社区", P(90, 285), "#11A683", "#11A683", 5),
         ("投资人俱乐部", P(300, 300), "#F2B705", "#D19A00", 5),
         ("Your platform", P(470, 245), "#fff", MUTED, 0),
@@ -121,7 +121,7 @@ def network_art(ox, oy, scale=1.0):
 
 def banner(w=1280, h=440, social=False):
     dx_logo = data_uri(LOGOS / "duxinglu.svg")
-    ll_logo = data_uri(LOGOS / "lianlian-ai.png")
+    ll_logo = data_uri(LOGOS / "agentme-icon.png")
     k = 1.0 if not social else 1.15
     top = 70 if not social else 120
     body = [
@@ -134,7 +134,8 @@ def banner(w=1280, h=440, social=False):
         text(74, h - (64 if not social else 96), "DRAFTED BY", 12, 700, MUTED, extra='letter-spacing="2"'),
         f'<image href="{dx_logo}" x="72" y="{h - (52 if not social else 84)}" height="40" width="{40*577.376/240:.0f}"/>',
         text(196, h - (24 if not social else 56), "×", 26, 300, MUTED),
-        f'<image href="{ll_logo}" x="226" y="{h - (52 if not social else 84)}" height="40" width="{40*640/173:.0f}"/>',
+        f'<image href="{ll_logo}" x="226" y="{h - (52 if not social else 84)}" height="40" width="40"/>',
+        text(274, h - (25 if not social else 57), "AgentMe (连连AI)", 20, 700),
         network_art(w - 580, (40 if not social else 130), 1.0 if not social else 1.03),
     ]
     defs = f'<radialGradient id="glow" cx="0.78" cy="0.45" r="0.6"><stop offset="0" stop-color="{PURPLE}" stop-opacity="0.08"/><stop offset="0.6" stop-color="{ORANGE}" stop-opacity="0.04"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>'
@@ -153,7 +154,7 @@ def islands():
                 f'<circle cx="{cx}" cy="{cy}" r="30" fill="{color}" stroke="#fff" stroke-width="3" filter="url(#shadow)"/>' +
                 rect(cx - 84, cy + 56, 168, 44, "#fff", "none", 8) +
                 text(cx, cy + 73, label, 15, 600, INK, "middle") + text(cx, cy + 91, sub, 12, 400, MUTED, "middle"))
-    spots = [(110, 140, "独行录", "OPC founders", "url(#dx)", 6), (330, 140, "连连AI", "Founders and investors", "url(#ll)", 6),
+    spots = [(110, 140, "独行录", "OPC founders", "url(#dx)", 6), (330, 140, "AgentMe (连连AI)", "Founders and investors", "url(#ll)", 6),
              (110, 330, "OPC 社区 A", "New community", "#11A683", 3), (330, 330, "Investor Club", "Angel investors", "#D19A00", 4)]
     # left panel
     out.append(rect(20, 20, 520, 430, "#FAFAFC", LINE, 20))
@@ -248,7 +249,7 @@ def how():
         o.append(text(x + 150, 494, "own users · own ranking · own UI", 12, 500, MUTED, "middle"))
         return "".join(o)
 
-    out.append(platform(40, "连连AI", "url(#ll)", PURPLE, [("林一", "OPC 社区主理人 · posts a need", True), ("陈总", "天使投资人", False), ("Sophie", "VC scout", False)]))
+    out.append(platform(40, "AgentMe (连连AI)", "url(#ll)", PURPLE, [("林一", "OPC 社区主理人 · posts a need", True), ("陈总", "天使投资人", False), ("Sophie", "VC scout", False)]))
     out.append(platform(860, "独行录", "url(#dx)", ORANGE, [("阿青", "小程序开发者 · best match", True), ("老K", "后端 / 报名系统", False), ("Mia", "UI 设计", False), ("小满", "opted out · never shared", False)]))
 
     steps = [
@@ -293,14 +294,18 @@ def privacy():
     out.append(text(90, 348, "WeChat aqing_dev", 13, 400, MUTED, family=MONO))
     out.append(text(90, 370, "internal id dx-u1", 13, 400, MUTED, family=MONO))
     # peers
-    peers = [(150, "连连AI", "url(#ll)", PURPLE, "h_nTczYLqN…@opcmenu.com"), (330, "OPC 圈", "#11A683", "#11A683", "h_gNb2x5u4…@opcmenu.com")]
+    peers = [(150, "AgentMe (连连AI)", "url(#ll)", PURPLE, "h_nTczYLqN…@opcmenu.com"), (330, "OPC 圈", "#11A683", "#11A683", "h_gNb2x5u4…@opcmenu.com")]
     for (y, name, fill, color, hnd) in peers:
         out.append(f'<line x1="370" y1="{y+60}" x2="790" y2="{y+60}" stroke="{color}" stroke-width="2.5" marker-end="url(#arrow)"/>')
         out.append(rect(420, y + 26, 320, 30, "#fff", color, 8))
         out.append(text(580, y + 46, hnd, 13, 700, color, "middle", MONO))
         out.append(text(580, y + 84, "card: name · headline · canOffer (scrubbed)", 12, 400, MUTED, "middle"))
         out.append(f'<circle cx="850" cy="{y+60}" r="44" fill="{fill}" stroke="#fff" stroke-width="3" filter="url(#shadow)"/>')
-        out.append(text(850, y + 66, name, 15, 800, "#fff", "middle"))
+        if name == "AgentMe (连连AI)":
+            out.append(text(850, y + 57, "AgentMe", 15, 800, "#fff", "middle"))
+            out.append(text(850, y + 76, "(连连AI)", 13, 600, "#fff", "middle"))
+        else:
+            out.append(text(850, y + 66, name, 15, 800, "#fff", "middle"))
     # misuse
     out.append(f'<path d="M895,375 C1010,320 1010,250 895,225" fill="none" stroke="#DC2626" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arrowMuted)"/>')
     out.append(text(982, 293, "OPC 圈 reuses the ID", 12, 700, "#DC2626"))

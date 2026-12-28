@@ -1,12 +1,12 @@
-/** Spin up a small local AINP network: 独行录 (demo), 连连AI (demo) and a tiny OPC community. */
+/** Spin up a small local AINP network: 独行录 (demo), AgentMe (连连AI) (demo) and a tiny OPC community. */
 import type { Server } from 'node:http';
 import { AinpNode } from '../src/node/node.ts';
 import { DemoPlatform } from './demo-platform.ts';
-import { duxingluMembers, lianlianMembers, opcCircleMembers } from './members.ts';
+import { duxingluMembers, agentMeMembers, opcCircleMembers } from './members.ts';
 
 export interface DemoNetwork {
   duxinglu: { node: AinpNode; platform: DemoPlatform };
-  lianlian: { node: AinpNode; platform: DemoPlatform };
+  agentMe: { node: AinpNode; platform: DemoPlatform };
   opcCircle: { node: AinpNode; platform: DemoPlatform };
   close(): Promise<void>;
 }
@@ -38,19 +38,21 @@ export async function startDemoNetwork(opts: { basePort?: number; fetch?: typeof
   }
 
   try {
-    // 独行录 opens chats immediately (like its contact_need → conversationId); 连连AI asks the member first.
+    // 独行录 opens chats immediately (like its contact_need → conversationId); AgentMe (连连AI) asks the member first.
     const duxinglu = await make(base, '独行录 (demo)', new DemoPlatform('独行录', duxingluMembers, 'auto'), {
       description: '一人公司的发现网络 · The discovery network for one-person companies',
       homepage: 'https://opcmenu.com',
     });
-    const lianlian = await make(base + 1, '连连AI (demo)', new DemoPlatform('连连AI', lianlianMembers, 'member_consent'), {
+    const agentMe = await make(base + 1, 'AgentMe (连连AI) · demo', new DemoPlatform('AgentMe (连连AI)', agentMeMembers, 'member_consent'), {
+      homepage: 'https://agent-me.cn',
+      endpoint: `http://127.0.0.1:${base + 1}/api/ainp/v1`,
       description: '连接一切 · Connecting founders, OPCs and investors',
     });
     const opcCircle = await make(base + 2, 'OPC 圈 (demo)', new DemoPlatform('OPC 圈', opcCircleMembers, 'auto'), {
       profiles: ['core', 'intent', 'channel'], // a minimal node: no directory, no feedback
     });
 
-    return { duxinglu, lianlian, opcCircle, close };
+    return { duxinglu, agentMe, opcCircle, close };
   } catch (error) {
     await close();
     throw error;

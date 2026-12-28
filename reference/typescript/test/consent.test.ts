@@ -5,13 +5,13 @@ import { startDemoNetwork, type DemoNetwork } from '../examples/network.ts';
 let net: DemoNetwork;
 before(async () => {
   net = await startDemoNetwork({ basePort: 7501 });
-  await net.duxinglu.node.hello(net.lianlian.node.id);
-  await net.lianlian.node.hello(net.duxinglu.node.id);
+  await net.duxinglu.node.hello(net.agentMe.node.id);
+  await net.agentMe.node.hello(net.duxinglu.node.id);
 });
 after(async () => net?.close());
 
 test('fan-out removes contacts from the shared intent and requester, leaving the local originals intact', async () => {
-  const { duxinglu: dx, lianlian: ll } = net;
+  const { duxinglu: dx, agentMe: ll } = net;
   const phone = '13812345678';
   const email = 'hello@example.com';
   const card = {
@@ -48,7 +48,7 @@ test('fan-out removes contacts from the shared intent and requester, leaving the
 });
 
 test('an invalid reply leaves both sides pending until the recipient sends a valid message', async () => {
-  const { duxinglu: dx, lianlian: ll } = net;
+  const { duxinglu: dx, agentMe: ll } = net;
   const { cards } = await dx.node.searchDirectory(ll.node.id, { roles: ['investor'] });
   const target = cards.find((c) => c.displayName === '陈总')!;
   const ch = await dx.node.openChannel('dx-u3', target.handle, '请问方便聊一下吗？');
@@ -66,7 +66,7 @@ test('an invalid reply leaves both sides pending until the recipient sends a val
 });
 
 test('matching and directory require separate permission, and a saved handle cannot override a block or opt-out', async () => {
-  const { duxinglu: dx, lianlian: ll } = net;
+  const { duxinglu: dx, agentMe: ll } = net;
   const id = 'directory-only';
   const name = 'Zircon';
   ll.platform.members.set(id, { id, card: { displayName: name, canOffer: 'zircon' }, inDirectory: true });
@@ -92,7 +92,7 @@ test('matching and directory require separate permission, and a saved handle can
 });
 
 test('a broadcast is shown once, disappears on withdrawal or expiry, and keeps existing conversations', async () => {
-  const { duxinglu: dx, lianlian: ll } = net;
+  const { duxinglu: dx, agentMe: ll } = net;
   const draft = { type: 'talent', title: '微信小程序开发', visibility: 'broadcast' as const };
   const { intent, candidates } = await ll.node.submitIntent(dx.node.id, 'll-a1', draft);
   await ll.node.submitIntent(dx.node.id, 'll-a1', draft, { intentId: intent.id });

@@ -35,13 +35,14 @@ import type {
   NodePolicy,
   OpenChannelRequest,
   OpenChannelResponse,
+  PublicKeyInfo,
   SendMessageRequest,
   SubmitIntentRequest,
   SubmitIntentResponse,
   UpdateChannelRequest,
 } from '../protocol/types.ts';
 import {
-  assertCard, assertFeedback, assertHello, assertLimit, assertMessage, assertMessageText,
+  assertCard, assertFeedback, assertHello, assertLimit, assertManifest, assertMessage, assertMessageText,
   assertOpenChannel, assertSubmitIntent, assertUpdateChannel, isHandle, parseDirectoryQuery,
 } from '../protocol/validate.ts';
 import { AinpClient, normalizeEndpoint, normalizeNodeId } from '../transport/client.ts';
@@ -59,6 +60,8 @@ export interface AinpNodeOptions {
   /** Base URL of the AINP API. Defaults to `<node>/ainp/v1`. */
   endpoint?: string;
   key?: NodeKeyPair;
+  /** Verification-only keys published alongside the active signing key during rotation. */
+  additionalKeys?: PublicKeyInfo[];
   /** Secret used to derive pairwise handles. MUST be stable and private. */
   handleSecret: string;
   adapter: PlatformAdapter;
@@ -94,6 +97,8 @@ export interface BroadcastResult {
 }
 
 const MAX_BODY_BYTES = 256 * 1024;
+const DEFAULT_INTENT_HOURS = 72;
+const HOUR_MS = 3600_000;
 const PROFILE_OF_ROUTE: Record<string, ProfileName> = {
   hello: 'core',
   intents: 'intent',
@@ -144,6 +149,10 @@ function toChannel(c: Channel): Channel {
   return { id, host, origin, from, to, ...(intentId ? { intentId } : {}), state, createdAt, updatedAt };
 }
 
+function terminal(state: Channel['state']): state is 'closed' | 'declined' {
+  return state === 'closed' || state === 'declined';
+}
+
 export class AinpNode {
   readonly id: NodeId;
   readonly endpoint: string;
@@ -151,7 +160,7 @@ export class AinpNode {
   readonly client: AinpClient;
   readonly policy: NodePolicy;
   #opts: AinpNodeOptions;
-  #key: NodeKeyPair;
+  #keys: PublicKeyInfo[];
   #profiles: ProfileName[];
   #nonces = new NonceCache();
   #limiter: RateLimiter;
@@ -161,6 +170,7 @@ export class AinpNode {
   // Per-key sequencing avoids duplicate side effects when retries arrive together. Distributed
   // stores also need transactional uniqueness and an idempotent inbox (see integration guide).
   #pending = new Map<string, Promise<void>>();
+  #closing = new Set<string>();
 
   async #serial<T>(key: string, run: () => Promise<T>): Promise<T> {
     const previous = this.#pending.get(key) ?? Promise.resolve();
@@ -180,7 +190,14 @@ export class AinpNode {
     if (!opts.handleSecret?.trim()) throw new AinpError('bad_request', 'a private handle secret is required');
     this.endpoint = normalizeEndpoint(opts.endpoint ?? `${this.id}/ainp/v1`, opts.allowInsecureLocalhost);
     this.#endpointPath = new URL(this.endpoint).pathname.replace(/\/+$/, '');
-    this.#key = opts.key ?? generateNodeKey();
+    const key = opts.key ?? generateNodeKey();
+    this.#keys = [{ id: key.id, alg: 'Ed25519', publicKey: exportPublicKey(key.publicKey) }];
+    for (const extra of opts.additionalKeys ?? []) {
+      this.#keys.push({
+        id: extra.id, alg: extra.alg, publicKey: extra.publicKey,
+        ...(extra.notAfter !== undefined ? { notAfter: extra.notAfter } : {}),
+      });
+    }
     this.store = opts.store ?? new MemoryStore();
     this.#profiles = (opts.profiles ?? PROFILES).filter((p) => p !== 'directory' || opts.adapter.searchDirectory);
     if (!this.#profiles.includes('core')) this.#profiles.unshift('core');
@@ -190,12 +207,12 @@ export class AinpNode {
       channelAcceptance: 'member_consent',
       ...opts.policy,
     };
-    assertLimit(this.policy.maxCandidatesPerIntent, 'policy.maxCandidatesPerIntent');
+    assertManifest(this.manifest(), this.id);
     this.#limiter = new RateLimiter(opts.rateLimits);
     this.#log = opts.logger ?? (() => {});
     this.client = new AinpClient({
       self: this.id,
-      key: this.#key,
+      key,
       allowInsecureLocalhost: opts.allowInsecureLocalhost,
       fetch: opts.fetch,
     });
@@ -216,7 +233,7 @@ export class AinpNode {
       ...(o.logo ? { logo: o.logo } : {}),
       endpoint: this.endpoint,
       profiles: Object.fromEntries(this.#profiles.map((p) => [p, AINP_VERSION])),
-      keys: [{ id: this.#key.id, alg: 'Ed25519', publicKey: exportPublicKey(this.#key.publicKey) }],
+      keys: this.#keys.map((key) => ({ ...key })),
       ...(o.intentTypes ? { intentTypes: o.intentTypes } : {}),
       ...(o.locales ? { locales: o.locales } : {}),
       policy: this.policy,
@@ -291,9 +308,10 @@ export class AinpNode {
       throw new AinpError('unsupported_profile', `this node does not implement the ${profile} profile`);
     }
 
+    const isHello = method === 'POST' && parts.length === 1 && parts[0] === 'hello';
     const raw = await this.#readBody(req);
-    const peer = await this.#authenticate(req, method, raw);
-    if (parts[0] !== 'hello') await this.#authorize(peer);
+    const peer = await this.#authenticate(req, method, raw, isHello);
+    if (!isHello) this.#checkPeerProfile(await this.#authorize(peer), profile);
 
     let body: unknown = undefined;
     if (raw) {
@@ -319,8 +337,13 @@ export class AinpNode {
       }
       case 'DELETE intents/:': {
         const intentId = parts[1]!;
+        if (!intentId.trim() || Array.from(intentId).length > 128) throw new AinpError('bad_request', 'invalid intent id');
         const deleted = await this.#serial(`intent:${peer.node}|${intentId}`, async () => {
           const prev = await this.store.getInboundIntent(peer.node, intentId);
+          // A withdrawal can overtake its POST. Record it even when there is no live copy.
+          const now = Date.now();
+          const until = prev ? Math.max(Date.parse(prev.expiresAt), now + 24 * HOUR_MS) : now + DEFAULT_INTENT_HOURS * HOUR_MS;
+          await this.store.markIntentWithdrawn(peer.node, intentId, until);
           if (prev?.visibility === 'broadcast') await this.#opts.adapter.onIntentWithdrawn?.({ origin: peer.node, intentId });
           return this.store.deleteInboundIntent(peer.node, intentId);
         });
@@ -351,17 +374,25 @@ export class AinpNode {
   // Authentication & authorization (spec §5.3, §5.6)
   // =========================================================================
 
-  async #authenticate(req: IncomingMessage, method: string, body: string): Promise<{ node: NodeId; manifest: Manifest }> {
+  #peerNotAllowed(node: NodeId) {
+    return new AinpError('peer_not_allowed', `${node} is not an accepted peer of ${this.id}`, {
+      exits: [{ title: 'Send POST /hello and wait for the operator to accept the peering', action: 'hello' }],
+    });
+  }
+
+  async #authenticate(req: IncomingMessage, method: string, body: string, isHello: boolean) {
     const { version, sender: raw, keyId, timestamp, nonce, signature } = readSignatureHeaders(req.headers);
     const sender = this.client.normalize(raw);
     if (sender !== raw) throw new AinpError('unauthenticated', 'AINP-Node must be a canonical origin');
 
-    let manifest = await this.client.getManifest(sender);
-    let key = manifest.keys.find((k) => k.id === keyId);
-    if (!key) {
-      manifest = await this.client.getManifest(sender, { refresh: true }); // key rotation
-      key = manifest.keys.find((k) => k.id === keyId);
+    // Only the exact handshake route admits an unknown sender on an allowlist node.
+    // Recheck authorization after authentication in case the operator revoked access.
+    if (isHello) this.#limit(sender, 'hello');
+    else if (this.policy.peering === 'allowlist' && (await this.store.getPeer(sender))?.status !== 'accepted') {
+      throw this.#peerNotAllowed(sender);
     }
+    const manifest = await this.client.getManifest(sender, { refresh: isHello, keyId });
+    const key = manifest.keys.find((k) => k.id === keyId);
     if (!key) throw new AinpError('unauthenticated', `unknown key ${keyId} for ${sender}`);
     if (key.notAfter && Date.parse(key.notAfter) <= Date.now()) throw new AinpError('unauthenticated', 'signing key expired');
 
@@ -376,20 +407,45 @@ export class AinpNode {
   }
 
   async #authorize(peer: { node: NodeId; manifest: Manifest }): Promise<PeerRecord> {
-    const rec = await this.store.getPeer(peer.node);
-    if (rec?.status === 'accepted') return rec;
-    if (rec?.status === 'rejected' || this.policy.peering === 'allowlist') {
-      throw new AinpError('peer_not_allowed', `${peer.node} is not an accepted peer of ${this.id}`, {
-        exits: [{ title: 'Send POST /hello and wait for the operator to accept the peering', action: 'hello' }],
-      });
+    return this.#serial(`peer:${peer.node}`, async () => {
+      const rec = await this.store.getPeer(peer.node);
+      if (rec?.status === 'accepted') return rec;
+      if (rec || this.policy.peering === 'allowlist') throw this.#peerNotAllowed(peer.node);
+      const created: PeerRecord = {
+        ...peer, status: 'accepted', since: nowIso(), stats: emptyStats(),
+        negotiatedProfiles: this.#commonProfiles(peer.manifest),
+      };
+      await this.store.savePeer(created);
+      return created;
+    });
+  }
+
+  /** Approval may take time. Read counters and any local revocation inside the write lock. */
+  async #recordHandshake(manifest: Manifest, response?: HelloResponse) {
+    const node = manifest.node;
+    let status = response?.status ?? 'accepted';
+    if (status === 'accepted' && this.policy.peering === 'allowlist') {
+      const current = await this.store.getPeer(node);
+      const approved = current?.status !== 'rejected' && (this.#opts.acceptPeer
+        ? await this.#opts.acceptPeer(manifest)
+        : current?.status === 'accepted');
+      if (!approved) status = 'pending';
     }
-    const created: PeerRecord = { node: peer.node, manifest: peer.manifest, status: 'accepted', since: nowIso(), stats: emptyStats() };
-    await this.store.savePeer(created);
-    return created;
+    return this.#serial(`peer:${node}`, async () => {
+      const current = await this.store.getPeer(node);
+      if (current?.status === 'rejected') status = 'rejected';
+      const profiles = status === 'rejected' ? {} : this.#commonProfiles(manifest, response?.profiles);
+      await this.store.savePeer({
+        node, manifest, status, negotiatedProfiles: profiles,
+        since: current?.since ?? nowIso(),
+        stats: current?.stats ?? emptyStats(),
+      });
+      return { status, profiles };
+    });
   }
 
   async #bumpStats(node: NodeId, patch: Partial<PeerRecord['stats']>): Promise<void> {
-    await this.#serial(`stats:${node}`, async () => {
+    await this.#serial(`peer:${node}`, async () => {
       const rec = await this.store.getPeer(node);
       if (!rec) return;
       for (const [k, v] of Object.entries(patch)) rec.stats[k as keyof PeerRecord['stats']] += v ?? 0;
@@ -397,13 +453,37 @@ export class AinpNode {
     });
   }
 
-  #commonProfiles(manifest: Manifest): HelloResponse['profiles'] {
+  #commonProfiles(manifest: Manifest, agreed = manifest.profiles): HelloResponse['profiles'] {
     const out: HelloResponse['profiles'] = {};
     for (const p of this.#profiles) {
       const theirs = manifest.profiles[p];
-      if (theirs) out[p] = compareVersion(theirs, AINP_VERSION) < 0 ? theirs : AINP_VERSION;
+      const selected = agreed[p];
+      if (!theirs || !selected) continue;
+      const version = compareVersion(theirs, selected) < 0 ? theirs : selected;
+      out[p] = compareVersion(version, AINP_VERSION) < 0 ? version : AINP_VERSION;
     }
     return out;
+  }
+
+  #checkPeerProfile(peer: PeerRecord, profile: ProfileName): void {
+    if (peer.status !== 'accepted') throw this.#peerNotAllowed(peer.node);
+    if (!this.#commonProfiles(peer.manifest, peer.negotiatedProfiles)[profile]) {
+      throw new AinpError('unsupported_profile', `${profile} was not negotiated with ${peer.node}`);
+    }
+  }
+
+  async #outboundPeer(node: string, profile: ProfileName): Promise<NodeId> {
+    const id = this.client.normalize(node);
+    const peer = await this.store.getPeer(id);
+    if (peer) this.#checkPeerProfile(peer, profile);
+    else {
+      // Open peering permits a first signed call without a prior handshake (§5.6).
+      if (this.policy.peering === 'allowlist') throw this.#peerNotAllowed(id);
+      if (!this.#profiles.includes(profile) || !(await this.client.getManifest(id)).profiles[profile]) {
+        throw new AinpError('unsupported_profile', `no common ${profile} profile with ${id}`);
+      }
+    }
+    return id;
   }
 
   #limit(peer: NodeId, bucket: keyof RateLimits): void {
@@ -438,20 +518,9 @@ export class AinpNode {
 
   async #onHello(peer: { node: NodeId; manifest: Manifest }, body: HelloRequest | undefined): Promise<HelloResponse> {
     assertHello(body, peer.node);
-    const existing = await this.store.getPeer(peer.node);
-    let status: PeerRecord['status'];
-    if (existing?.status === 'rejected') status = 'rejected';
-    else if (this.policy.peering === 'open') status = 'accepted';
-    else status = (await this.#opts.acceptPeer?.(peer.manifest)) ? 'accepted' : 'pending';
-    await this.store.savePeer({
-      node: peer.node,
-      manifest: peer.manifest,
-      status,
-      since: existing?.since ?? nowIso(),
-      stats: existing?.stats ?? emptyStats(),
-    });
+    const { status, profiles } = await this.#recordHandshake(peer.manifest);
     this.#log(`[${this.#opts.name}] hello from ${peer.manifest.name} (${peer.node}) → ${status}`);
-    return { status, node: this.id, profiles: status === 'rejected' ? {} : this.#commonProfiles(peer.manifest) };
+    return { status, node: this.id, profiles };
   }
 
   async #onIntent(peer: { node: NodeId }, body: SubmitIntentRequest): Promise<SubmitIntentResponse> {
@@ -462,9 +531,18 @@ export class AinpNode {
     this.#limit(peer.node, 'intents');
     const limit = Math.min(body.maxCandidates ?? MAX_CANDIDATES, this.policy.maxCandidatesPerIntent);
 
+    if (await this.store.isIntentWithdrawn(peer.node, intent.id)) {
+      throw new AinpError('conflict', 'intent withdrawn, use a new intent id');
+    }
     const previous = await this.store.getInboundIntent(peer.node, intent.id);
     if (previous && previous.requester.handle !== intent.requester.handle) {
       throw new AinpError('conflict', 'intent is already associated with another requester');
+    }
+    if (previous) {
+      const delta = Date.parse(intent.createdAt) - Date.parse(previous.createdAt);
+      if (delta < 0 || (delta === 0 && previous.visibility === 'match_only' && intent.visibility === 'broadcast')) {
+        throw new AinpError('conflict', 'a newer snapshot is required to update this intent');
+      }
     }
 
     const matches = await this.#opts.adapter.matchIntent(intent, { peer: peer.node, limit });
@@ -558,8 +636,11 @@ export class AinpNode {
       ...(intent ? { intent } : {}),
     });
     record.state = decision === 'open' && this.policy.channelAcceptance === 'member_consent' ? 'pending' : decision;
-    await this.store.saveChannel(record);
-    await this.store.saveMessage({ ...opener, direction: 'in', host: this.id });
+    await this.#serial(`channel:${record.id}`, async () => {
+      await this.store.saveChannel(record);
+      await this.store.saveMessage({ ...opener, direction: 'in', host: this.id });
+      await adapter.onChannelState?.({ channel: toChannel(record), memberId, initial: true });
+    });
     await this.#bumpStats(peer.node, { channelsReceived: 1 });
     this.#log(`[${this.#opts.name}] channel ${record.id} from ${peer.node} → ${record.state}`);
     return { channel: toChannel(record), created: true };
@@ -623,6 +704,10 @@ export class AinpNode {
     assertUpdateChannel(body);
     const next = body.state;
     // Only the host side decides acceptance; either side may close (spec §8.2).
+    // A decline crossing an origin cancellation must not commit two different terminal states.
+    if (next === 'declined' && this.#closing.has(id)) {
+      throw new AinpError('conflict', 'channel cancellation in progress');
+    }
     const allowed =
       next === 'closed'
         ? ch.state === 'pending' || ch.state === 'open'
@@ -631,24 +716,28 @@ export class AinpNode {
       if (ch.state === next) return { channel: toChannel(ch) }; // idempotent repeat
       throw new AinpError('conflict', `cannot move channel from ${ch.state} to ${next}`);
     }
-    ch.state = next;
-    ch.updatedAt = nowIso();
-    await this.#opts.adapter.onChannelState?.({
-      channel: toChannel(ch),
-      memberId: ch.localMemberId,
-      ...(body?.reason ? { reason: body.reason } : {}),
-    });
-    await this.store.saveChannel(ch);
+    await this.#recordRemoteState(ch, next, body.reason);
     return { channel: toChannel(ch) };
   }
 
+  /** Caller holds the channel lock. Observers see the same committed state as GET. */
+  async #recordRemoteState(ch: ChannelRecord, state: UpdateChannelRequest['state'], reason?: string) {
+    ch.state = state;
+    ch.updatedAt = nowIso();
+    await this.store.saveChannel(ch);
+    await this.#opts.adapter.onChannelState?.({
+      channel: toChannel(ch), memberId: ch.localMemberId, ...(reason ? { reason } : {}),
+    });
+  }
+
   async #onFeedback(peer: { node: NodeId }, body: FeedbackRequest | undefined) {
+    this.#limit(peer.node, 'feedback');
     assertFeedback(body);
     const { events } = body;
-    await this.store.addFeedback(peer.node, events);
-    const reports = events.filter((e) => e.type === 'report.spam' || e.type === 'report.abuse').length;
+    const added = await this.store.addFeedback(peer.node, events);
+    const reports = added.filter((e) => e.type === 'report.spam' || e.type === 'report.abuse').length;
     if (reports) await this.#bumpStats(peer.node, { reports });
-    await this.#opts.adapter.onFeedback?.({ peer: peer.node, events });
+    if (added.length) await this.#opts.adapter.onFeedback?.({ peer: peer.node, events: added });
     return { accepted: events.length };
   }
 
@@ -664,25 +753,14 @@ export class AinpNode {
       manifestUrl: this.id + MANIFEST_PATH,
       ...(message ? { message } : {}),
     } satisfies HelloRequest);
-    const existing = await this.store.getPeer(node);
     // Outbound acceptance never grants reciprocal access without local approval.
-    let status = res.status;
-    if (existing?.status === 'rejected') status = 'rejected';
-    else if (status === 'accepted' && this.policy.peering === 'allowlist' && !(await this.#opts.acceptPeer?.(manifest))) {
-      status = 'pending';
-    }
-    await this.store.savePeer({
-      node,
-      manifest,
-      status,
-      since: existing?.since ?? nowIso(),
-      stats: existing?.stats ?? emptyStats(),
-    });
-    return res;
+    return { ...res, ...await this.#recordHandshake(manifest, res) };
   }
 
-  async peers(): Promise<PeerRecord[]> {
-    return this.store.listPeers();
+  async peers() {
+    return (await this.store.listPeers()).map((peer) => ({
+      ...peer, negotiatedProfiles: this.#commonProfiles(peer.manifest, peer.negotiatedProfiles),
+    }));
   }
 
   async #prepareIntent(memberId: string, draft: IntentDraft, intentId?: string): Promise<BroadcastResult['intent']> {
@@ -690,8 +768,8 @@ export class AinpNode {
     const local = await this.#opts.adapter.getPublicCard(memberId);
     if (!local) throw new AinpError('member_unavailable', 'member has no public card');
     const now = Date.now();
-    const ttl = draft.ttlHours ?? 72;
-    const expires = new Date(now + ttl * 3600_000);
+    const ttl = draft.ttlHours ?? DEFAULT_INTENT_HOURS;
+    const expires = new Date(now + ttl * HOUR_MS);
     if (!Number.isFinite(ttl) || !Number.isFinite(expires.getTime()) || expires.getTime() <= now) {
       throw new AinpError('bad_request', 'ttlHours must produce a future expiry');
     }
@@ -713,6 +791,7 @@ export class AinpNode {
   }
 
   async #submit(peer: NodeId, memberId: string, prepared: BroadcastResult['intent'], maxCandidates?: number) {
+    await this.#outboundPeer(peer, 'intent');
     const handle = deriveHandle(this.#opts.handleSecret, this.id, peer, memberId);
     const intent: Intent = { ...prepared, requester: { ...prepared.requester, handle } };
     const request = { intent, maxCandidates };
@@ -737,7 +816,7 @@ export class AinpNode {
     if (opts.maxCandidates !== undefined) assertLimit(opts.maxCandidates);
     const intent = await this.#prepareIntent(memberId, draft);
     const targets = opts.peers?.map((p) => this.client.normalize(p)) ??
-      (await this.store.listPeers()).filter((p) => p.status === 'accepted' && p.manifest.profiles.intent).map((p) => p.node);
+      (await this.peers()).filter((p) => p.status === 'accepted' && p.negotiatedProfiles.intent).map((p) => p.node);
     const results = await Promise.all([...new Set(targets)].map(async (peer) => {
       try {
         const r = await this.#submit(peer, memberId, intent, opts.maxCandidates);
@@ -758,7 +837,8 @@ export class AinpNode {
 
   /** Browse a peer's opt-in directory (directory profile, spec §9). */
   async searchDirectory(peerNode: string, query: DirectoryQuery = {}): Promise<DirectoryResponse> {
-    const page = await this.client.call<DirectoryResponse>(peerNode, 'GET', '/directory/cards', undefined, {
+    const peer = await this.#outboundPeer(peerNode, 'directory');
+    const page = await this.client.call<DirectoryResponse>(peer, 'GET', '/directory/cards', undefined, {
       q: query.q,
       tags: query.tags,
       roles: query.roles,
@@ -772,7 +852,7 @@ export class AinpNode {
     const authority = handleAuthority(handle);
     const peer = peers.find((p) => nodeAuthority(p.node) === authority);
     if (!peer) throw new AinpError('handle_unknown', `no peer node hosts ${handle}; say hello to it first`);
-    if (peer.status !== 'accepted') throw new AinpError('peer_not_allowed', `${peer.node} has not accepted peering`);
+    this.#checkPeerProfile(peer, 'channel');
     return peer;
   }
 
@@ -788,7 +868,6 @@ export class AinpNode {
     if (opts.remoteCard && opts.remoteCard.handle !== toHandle) throw new AinpError('bad_request', 'remote card does not match recipient');
     const remoteCard = opts.remoteCard && sanitizeCard(opts.remoteCard);
     const peer = this.#peerForHandle(toHandle, await this.store.listPeers());
-    if (!peer.manifest.profiles.channel) throw new AinpError('unsupported_profile', `${peer.node} does not support channels`);
     const from = await this.#cardFor(memberId, peer.node);
     if (!from) throw new AinpError('member_unavailable', `member ${memberId} has no public card`);
 
@@ -840,38 +919,91 @@ export class AinpNode {
     return ch;
   }
 
+  // Serialize local actions in the outbox. Incoming requests share only the shorter
+  // channel lock: holding it during a round trip would deadlock two crossing writes.
+  #withOwnChannel<T>(id: string, memberId: string, run: (ch: ChannelRecord) => Promise<T>) {
+    return this.#serial(`channel:${id}`, async () => run(await this.#ownChannel(id, memberId)));
+  }
+
+  async #reconcile(ch: ChannelRecord): Promise<void> {
+    const path = `/channels/${encodeURIComponent(ch.id)}`;
+    const { channel: remote } = await this.client.call<OpenChannelResponse>(ch.peer, 'GET', path);
+    const state = remote.state;
+    if (!terminal(state) || remote.host !== ch.host || remote.origin !== ch.origin ||
+        remote.from.handle !== ch.from.handle || remote.to !== ch.to || remote.intentId !== ch.intentId) return;
+    await this.#withOwnChannel(ch.id, ch.localMemberId, async (current) => {
+      if (!terminal(current.state)) await this.#recordRemoteState(current, state);
+    });
+  }
+
+  async #writeChannel(ch: ChannelRecord, body: UpdateChannelRequest | SendMessageRequest): Promise<void> {
+    const path = `/channels/${encodeURIComponent(ch.id)}`;
+    try {
+      if ('message' in body) await this.client.call(ch.peer, 'POST', path + '/messages', body);
+      else await this.client.call(ch.peer, 'PATCH', path, body);
+    } catch (error) {
+      if (error instanceof AinpError && (error.code === 'conflict' || error.code === 'channel_not_open')) {
+        try {
+          await this.#reconcile(ch);
+        } catch {
+          this.#log(`[${this.#opts.name}] could not reconcile channel ${ch.id}`);
+        }
+      }
+      throw error;
+    }
+  }
+
+  /** Caller holds the local outbox queue, including for an implicit accept. */
+  async #changeChannel(id: string, memberId: string, state: UpdateChannelRequest['state'], reason?: string) {
+    const body = { state, ...(reason ? { reason } : {}) };
+    assertUpdateChannel(body);
+    const ch = await this.#withOwnChannel(id, memberId, async (current) => {
+      if (state === 'closed') {
+        if (current.state === 'pending' && current.role === 'origin') this.#closing.add(id);
+      } else {
+        if (current.role !== 'host') throw new AinpError('conflict', 'only the host side can accept or decline');
+        if (current.state !== state && current.state !== 'pending') {
+          throw new AinpError('conflict', `channel is already ${current.state}`);
+        }
+      }
+      return current;
+    });
+    if (ch.state === state || terminal(ch.state)) return ch;
+    try {
+      await this.#writeChannel(ch, body);
+      return await this.#withOwnChannel(id, memberId, async (current) => {
+        // A close or a first reply may already have arrived while the ACK was in flight.
+        if (terminal(current.state) || current.state === state) return current;
+        current.state = state;
+        current.updatedAt = nowIso();
+        await this.store.saveChannel(current);
+        return current;
+      });
+    } finally {
+      this.#closing.delete(id);
+    }
+  }
+
   /** Host side: the local member accepts or declines a pending channel. */
   async respondToChannel(channelId: string, memberId: string, decision: 'open' | 'declined', reason?: string): Promise<ChannelRecord> {
-    const ch = await this.#ownChannel(channelId, memberId);
-    if (ch.role !== 'host') throw new AinpError('conflict', 'only the host side can accept or decline');
     if (decision !== 'open' && decision !== 'declined') throw new AinpError('bad_request', 'invalid decision');
-    if (ch.state === decision) return ch;
-    if (ch.state !== 'pending') throw new AinpError('conflict', `channel is already ${ch.state}`);
-    await this.client.call(ch.peer, 'PATCH', `/channels/${encodeURIComponent(ch.id)}`, { state: decision, ...(reason ? { reason } : {}) });
-    ch.state = decision;
-    ch.updatedAt = nowIso();
-    await this.store.saveChannel(ch);
-    return ch;
+    return this.#serial(`outbox:${channelId}`, () => this.#changeChannel(channelId, memberId, decision, reason));
   }
 
   /** Either side: close a channel. */
   async closeChannel(channelId: string, memberId: string, reason?: string): Promise<ChannelRecord> {
-    const ch = await this.#ownChannel(channelId, memberId);
-    if (ch.state === 'closed' || ch.state === 'declined') return ch;
-    await this.client.call(ch.peer, 'PATCH', `/channels/${encodeURIComponent(ch.id)}`, { state: 'closed', ...(reason ? { reason } : {}) });
-    ch.state = 'closed';
-    ch.updatedAt = nowIso();
-    await this.store.saveChannel(ch);
-    return ch;
+    return this.#serial(`outbox:${channelId}`, () => this.#changeChannel(channelId, memberId, 'closed', reason));
   }
 
   /** Send a message from a local member into a channel. Replying to a pending request accepts it. */
   async sendMessage(channelId: string, memberId: string, text: string, opts: { messageId?: string } = {}): Promise<Message> {
     assertMessageText(text);
     const id = opts.messageId ?? randomUUID();
-    return this.#serial(`out:${id}`, async () => {
-      let ch = await this.#ownChannel(channelId, memberId);
-      const previous = await this.store.getMessage('out', id);
+    return this.#serial(`outbox:${channelId}`, () => this.#serial(`out:${id}`, async () => {
+      const snapshot = await this.#withOwnChannel(channelId, memberId, async (ch) => ({
+        ch, previous: await this.store.getMessage('out', id),
+      }));
+      const { previous } = snapshot;
       if (previous) {
         if (previous.channelId !== channelId || previous.text !== text) {
           throw new AinpError('conflict', 'message id already used for different content');
@@ -879,6 +1011,7 @@ export class AinpNode {
         const { direction, host, ...message } = previous;
         return message;
       }
+      let ch = snapshot.ch;
       const message: Message = {
         id,
         channelId: ch.id,
@@ -887,12 +1020,12 @@ export class AinpNode {
         sentAt: nowIso(),
       };
       assertMessage(message);
-      if (ch.role === 'host' && ch.state === 'pending') ch = await this.respondToChannel(ch.id, memberId, 'open');
+      if (ch.role === 'host' && ch.state === 'pending') ch = await this.#changeChannel(ch.id, memberId, 'open');
       if (ch.state !== 'open') throw new AinpError('channel_not_open', `channel is ${ch.state}`);
-      await this.client.call(ch.peer, 'POST', `/channels/${encodeURIComponent(ch.id)}/messages`, { message } satisfies SendMessageRequest);
-      await this.store.saveMessage({ ...message, direction: 'out', host: ch.host });
+      await this.#writeChannel(ch, { message });
+      await this.#serial(`channel:${channelId}`, () => this.store.saveMessage({ ...message, direction: 'out', host: ch.host }));
       return message;
-    });
+    }));
   }
 
   async channels(memberId: string): Promise<ChannelRecord[]> {
@@ -908,8 +1041,9 @@ export class AinpNode {
   /** Send outcome signals to a peer (feedback profile, spec §10). */
   async sendFeedback(peerNode: string, events: FeedbackEvent[]): Promise<void> {
     assertFeedback({ events });
+    const peer = await this.#outboundPeer(peerNode, 'feedback');
     const cleaned = events.map((event) => event.note ? { ...event, note: scrubContacts(event.note) } : event);
-    await this.client.call(peerNode, 'POST', '/feedback', { events: cleaned } satisfies FeedbackRequest);
+    await this.client.call(peer, 'POST', '/feedback', { events: cleaned } satisfies FeedbackRequest);
   }
 
   /** Per-peer quality signals (spec §10.3, non-normative): reply rate of channels we opened. */

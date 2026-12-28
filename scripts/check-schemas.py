@@ -96,6 +96,9 @@ def main():
         ("FeedbackRequest", {"events": []}),
         ("SendMessageResponse", {"accepted": 1}),
     ]
+    for event_id in ["", "   ", "x" * 129, 42, None]:
+        event = {**examples["FeedbackRequest"]["events"][0], "id": event_id}
+        invalid.append(("FeedbackRequest", {"events": [event]}))
     for name, patch in invalid:
         if validators[name].is_valid({**examples[name], **patch}):
             raise ValueError(f"{name} unexpectedly accepted {patch}")

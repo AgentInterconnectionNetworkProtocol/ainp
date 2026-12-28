@@ -21,10 +21,12 @@ interface Tool {
   name: string;
   description: string;
   inputSchema: Json;
+  available?(): Promise<boolean>;
   run(args: Json): Promise<unknown>;
 }
 
 const CONFIRM = 'Show the exact text to the user and get explicit confirmation before calling.';
+const RETRY_ID = { type: 'string', minLength: 1, maxLength: 128, pattern: '\\S' };
 
 export function ainpTools(node: AinpNode, memberId: string): Tool[] {
   if (typeof memberId !== 'string' || !memberId.trim()) throw new AinpError('member_unavailable', 'a signed-in member is required');
@@ -47,7 +49,7 @@ export function ainpTools(node: AinpNode, memberId: string): Tool[] {
       inputSchema: { type: 'object', properties: {} },
       run: async () => {
         const stats = await node.peerStats();
-        return (await partners()).map((p) => ({ ...stats.find((s) => s.node === p.node), profiles: p.manifest.profiles }));
+        return (await partners()).map((p) => ({ ...stats.find((s) => s.node === p.node), profiles: p.negotiatedProfiles }));
       },
     },
     {
@@ -80,6 +82,7 @@ export function ainpTools(node: AinpNode, memberId: string): Tool[] {
     },
     {
       name: 'ainp_browse_directory',
+      available: async () => (await partners()).some((p) => !!p.negotiatedProfiles.directory),
       description: 'Browse the opt-in public directory of one interconnected platform (only if it supports the directory profile).',
       inputSchema: {
         type: 'object',
@@ -88,7 +91,13 @@ export function ainpTools(node: AinpNode, memberId: string): Tool[] {
       },
       run: async (a) => {
         const peer = string(a.peer);
-        if (!(await partners()).some((p) => p.node === peer)) throw new AinpError('peer_not_allowed', 'choose a connected platform');
+        const partner = (await partners()).find((p) => p.node === peer);
+        if (!partner) throw new AinpError('peer_not_allowed', 'choose a connected platform');
+        if (!partner.negotiatedProfiles.directory) {
+          throw new AinpError('unsupported_profile', 'directory was not negotiated with this platform', {
+            exits: [{ title: 'Find people using an intent instead', action: 'ainp_find_people' }],
+          });
+        }
         const limit = a.limit ?? 10;
         if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > 50) {
           throw new AinpError('bad_request', 'limit must be an integer from 1 to 50');
@@ -100,11 +109,14 @@ export function ainpTools(node: AinpNode, memberId: string): Tool[] {
     },
     {
       name: 'ainp_open_channel',
-      description: `Start a conversation with a person on another platform by handle, with an opening message. ${CONFIRM}`,
+      description: `Start a conversation by handle. Supply a unique requestId on the first call and reuse it on retries after a timeout or lost receipt. ${CONFIRM}`,
       inputSchema: {
         type: 'object',
         required: ['handle', 'opener'],
-        properties: { handle: { type: 'string' }, opener: { type: 'string', maxLength: 4000 }, intentId: { type: 'string' } },
+        properties: {
+          handle: { type: 'string' }, opener: { type: 'string', maxLength: 4000 },
+          intentId: { type: 'string' }, requestId: RETRY_ID,
+        },
       },
       run: async (a) => {
         const handle = string(a.handle);
@@ -114,15 +126,21 @@ export function ainpTools(node: AinpNode, memberId: string): Tool[] {
         });
         const ch = await node.openChannel(memberId, handle, string(a.opener), {
           remoteCard, intentId: a.intentId === undefined ? undefined : string(a.intentId),
+          requestId: a.requestId === undefined ? undefined : string(a.requestId),
         });
         return { id: ch.id, state: ch.state, peer: ch.peer, remoteCard };
       },
     },
     {
       name: 'ainp_send_message',
-      description: `Send a message in an existing cross-platform channel. ${CONFIRM}`,
-      inputSchema: { type: 'object', required: ['channelId', 'text'], properties: { channelId: { type: 'string' }, text: { type: 'string', maxLength: 4000 } } },
-      run: async (a) => node.sendMessage(string(a.channelId), memberId, string(a.text)),
+      description: `Send a message in an existing channel. Supply a unique messageId on the first call and reuse it on retries after a timeout or lost receipt. ${CONFIRM}`,
+      inputSchema: {
+        type: 'object', required: ['channelId', 'text'],
+        properties: { channelId: { type: 'string' }, text: { type: 'string', maxLength: 4000 }, messageId: RETRY_ID },
+      },
+      run: async (a) => node.sendMessage(string(a.channelId), memberId, string(a.text), {
+        messageId: a.messageId === undefined ? undefined : string(a.messageId),
+      }),
     },
     {
       name: 'ainp_list_channels',
@@ -138,6 +156,17 @@ export function ainpTools(node: AinpNode, memberId: string): Tool[] {
       run: async (a) => node.messages(string(a.channelId), memberId),
     },
   ];
+}
+
+/** Re-evaluate capabilities on each tools/list without resetting the session's search results. */
+export async function listAinpTools(tools: Tool[]) {
+  const visible = [];
+  for (const tool of tools) {
+    if (tool.available && !await tool.available()) continue;
+    const { name, description, inputSchema } = tool;
+    visible.push({ name, description, inputSchema });
+  }
+  return visible;
 }
 
 /** Run an MCP server on stdin/stdout for one local member. */
@@ -177,7 +206,7 @@ export function serveMcpStdio(node: AinpNode, memberId: string, opts: { name?: s
         case 'ping':
           return ok({});
         case 'tools/list':
-          return ok({ tools: tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
+          return ok({ tools: await listAinpTools(tools) });
         case 'tools/call': {
           const tool = tools.find((t) => t.name === params.name);
           if (!tool) return write({ jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown tool ${params.name}` } });

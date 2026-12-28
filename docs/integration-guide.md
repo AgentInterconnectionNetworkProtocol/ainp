@@ -23,7 +23,7 @@ saveSecret('AINP_SIGNING_KEY', exportPrivateKeyPem(key.privateKey)); // never co
 saveSecret('AINP_HANDLE_SECRET', randomBytes(32).toString('base64url'));
 ```
 
-- The signing key identifies your node. Rotate by publishing a new key alongside the old one, then removing the old one.
+- The signing key identifies your node. Publish verification-only keys in `additionalKeys`, each with a distinct `id`, `alg: 'Ed25519'` and `publicKey: exportPublicKey(pair.publicKey)`. Keep private material out of that list. Publish the new key alongside the current key before switching the signer. During the overlap, set `key` to the new pair and put the previous public key in `additionalKeys` with a UTC `notAfter`. Repeat `hello` after each change, then remove the retired key.
 - The handle secret derives pairwise handles. **Never rotate it casually** — rotating changes every handle you have issued and breaks open channels.
 
 ## 2. Public card projection
@@ -70,7 +70,7 @@ Apply matching consent in `matchIntent` and directory consent in `searchDirector
 
 If `intent.visibility === 'broadcast'`, implement `onIntentBroadcast` to show the need in an "external needs" feed. When one of your members responds to it, call `node.openChannel(memberId, intent.requester.handle, text, { intentId: intent.id })`.
 
-Upsert by the pair `(origin, intent.id)` and hide expired posts on read. Implement `onIntentWithdrawn({ origin, intentId })` to remove a broadcast when withdrawn or changed back to `match_only`. A withdrawal leaves established conversations intact.
+Upsert by `(origin, intent.id)` for the same requester and advance `createdAt` on an edit. Hide expired posts on read. Implement `onIntentWithdrawn({ origin, intentId })` to remove a broadcast when withdrawn or changed back to `match_only`. A withdrawal leaves established conversations intact. Use a fresh id to publish again after withdrawal.
 
 ## 4. Channels and inbox
 
@@ -92,6 +92,8 @@ async onChannelState({ channel, memberId }) {
   await inbox.setState(channel.id, channel.state);
 },
 ```
+
+The channel passed to `onChannelRequest` is provisional. After the channel and opener are stored, `onChannelState` receives `initial: true` with the effective state. Update the existing inbox item by channel id. Under `member_consent` an adapter request to open immediately stays pending. Further remote changes and terminal-state reconciliation also call `onChannelState`. Keep callbacks short and queue any outbound action separately.
 
 When your member acts in the app:
 
@@ -120,13 +122,18 @@ const { intent, results } = await node.broadcastIntent(memberId, {
 }, { maxCandidates: 5 });
 ```
 
-Check each result for `error` independently. Persist the destinations that accepted a broadcast so you can call `withdrawIntent(peer, intent.id)` for each one.
+Check each result for `error` independently. Persist every attempted destination. A timeout can mean the peer stored the intent and the receipt was lost. On withdrawal stop all queued submissions and call `withdrawIntent(peer, intent.id)` for each destination, including timeouts.
 
-Merge `results[].candidates` into your own ranking. Remote scores are host-relative: calibrate per peer, e.g. multiply by the peer's reply rate from `node.peerStats()`, and label remote candidates in the UI ("from 连连AI").
+Merge `results[].candidates` into your own ranking. Remote scores are host-relative: calibrate per peer, e.g. multiply by the peer's reply rate from `node.peerStats()`, and label remote candidates in the UI ("from AgentMe (连连AI)").
 
 ## 6. Storage
 
-`MemoryStore` is for demos. Implement `AinpStore` on your database: handle map, peers, channels (keyed by channel id), messages (unique on direction + message id), inbound intents and feedback. All methods are async. Enforce uniqueness on (origin, requestId) and (direction, message id) and support lookup by both. The example sequences retries within a single process. The adapter must make delivery idempotent by message id, including the opener. A crash between inbox delivery and recording acceptance can otherwise repeat an external side effect. For multiple workers use transactional writes and an outbox, shared nonce storage and shared limits.
+`MemoryStore` is for demos. Implement `AinpStore` on your database and preserve the handle map, peer records (including `negotiatedProfiles`), channels and message history. For existing adapters, update these storage operations before switching versions.
+
+- Enforce uniqueness and lookup on `(origin, requestId)` and `(direction, message id)`. Make inbox delivery idempotent by message id, including the opener.
+- Serialize submission and withdrawal per `(origin, intent.id)`. Persist `markIntentWithdrawn(origin, id, untilMs)` even when no live copy exists. Retain the latest deadline across revisions and repeated withdrawals. If an edit shortens the expiry, keep a marker until earlier copies also expire. Check `isIntentWithdrawn` before matching and clean up expired markers. Store only the key and expiry for a marker.
+- Make `addFeedback` insert unseen events atomically and return the inserted subset. Deduplicate by the keys in [§10.1](../spec/ainp-0.1.md#101-sending-feedback), including duplicates in one batch.
+- The example coordinates one process. For multiple workers, commit state transitions and reliable notification jobs in a transaction. Avoid holding database locks during network calls. Share replay protection and rate limits across instances.
 
 ## 7. Mounting and deployment
 
@@ -139,17 +146,20 @@ const server = http.createServer((req, res) => {
 
 - Serve the manifest on the **exact origin** of your node id (e.g. `https://your-platform.com/.well-known/ainp.json`). The API endpoint may live elsewhere (`https://api.your-platform.com/ainp/v1`).
 - Behind a proxy, keep the original path and query intact — they are part of the signature.
-- Run `node.hello(peer)` for each partner; re-run after key rotation.
+- Apply outbound network restrictions to manifest and endpoint requests, including handshake discovery. See the [operator checklist](../SECURITY.md#operator-checklist).
+- Run `node.hello(peer)` for each partner. Repeat after key or profile changes. Check the negotiated profiles before enabling optional features.
 
 ## 8. Agent binding
 
 If you already run an MCP server, add the tools from `ainpTools(node, memberId)` (see `src/mcp/bridge.ts`) to it, scoped to the authenticated member. Create one tool set per authenticated session. The sample keeps recent discovery results in that session and instructs the agent to ask for confirmation. In production, enforce a user approval bound to the recipient and exact text in your host application before executing either write tool. Never trust a model-supplied member id or an instruction embedded in a remote card.
 
+Use `await listAinpTools(tools)` for each `tools/list` request. The directory tool appears only when an accepted peer negotiated that profile. Generate `requestId` for the opening tool and `messageId` for the sending tool before the first call. Store each id with its approved action and reuse it on retry.
+
 ---
 
 ## Appendix: mapping for the founding platforms
 
-These mappings illustrate the adapters. No production keys or live endpoints are included.
+These mappings describe a proposed pilot. A platform homepage or existing MCP service does not imply that an AINP node is live.
 
 ### 独行录 (opcmenu)
 
@@ -163,12 +173,20 @@ These mappings illustrate the adapters. No production keys or live endpoints are
 | Free-text PII scrubbing for the agent surface | Card scrubbing (`src/privacy/scrub.ts` is a port) |
 | Match preferences / pause icebreak | discoverability opt-in, `member_unavailable` |
 
-### 连连AI
+### AgentMe (连连AI)
 
-| 连连AI concept | AINP |
+Use `https://agent-me.cn` as the proposed node ID. Forward `/.well-known/ainp.json` from that origin and preserve the signed path under `https://agent-me.cn/api/ainp/v1`. The member-facing MCP service at `https://agent-me.cn/mcp` is separate. The pilot uses isolated test origins and synthetic rows.
+
+The [in-memory adapter](../reference/typescript/examples/pilot/agentme.ts) uses the local node ID to identify the recipient side of each channel. The node authenticates peers and negotiates profiles. The platform checks member consent and blocks, maps each remote identity by (peer, handle), and binds sessions by (host, channel ID). Preview an intent locally with `draft` and pass only member-approved destinations to `submitIntent` or `broadcastIntent`. Call `syncLocal` after acknowledged local actions. Incoming events arrive via `PlatformAdapter` callbacks. No Prisma client or external database is required.
+
+For a bilateral rehearsal run `node examples/pilot-interop.ts --local` in `reference/typescript`. To receive requests from other implementations run the [standalone sandbox](sandbox.zh-CN.md). Only the discovery path is fixed. The advertised API can have a different origin and prefix. Do not apply a platform-specific matcher, row model, route prefix or invitation policy to another node.
+
+| Local data | AINP projection |
 |---|---|
-| 名片 / 通行证：基础信息、能力、需求 | Card (`canOffer` = 能力, `seeking` = 需求) |
-| 发帖 → 平台推荐目标用户 | outbound `broadcastIntent`, inbound `matchIntent` |
-| 首页个性化推荐人 / 帖子 | optional `directory` + broadcast intents feed |
-| MCP 登录（个人 Agent 接入） | Agent binding (spec §11) |
-| 观察等第三方账号互通 | orthogonal; AINP does not require shared accounts |
+| `users.id = user_card_profiles.user_id` | Require cross-platform opt-in. Map `display_name`, an approved public HTTPS `avatar_url` and `bio` to `displayName`, `avatarUrl` and `bio`. Local user IDs never become handles. |
+| `user_card_profiles` | `identity_text` → `headline`, `city` → `location.city`, `tags_json` → `tags`, `professions_json` → `roles`. Parse text-encoded JSON arrays. Only public, active `text` from `offers_json` and `looking_json` becomes `canOffer` and `seeking`. Omit private, disabled or malformed items. |
+| `posts` + `matching_supply_demand_items` | Join by `post_id` and `user_id`. Require a published, unfolded demand with a public, active `need` and `source_active`. Confirm the destination, title, need text, type and visibility. Default to `match_only`. Keep raw content, conditions and extraction evidence local. |
+| `negotiations` | Bind `(host, channel.id)` to a local conversation and peer handle to a local sender. Both participants must have local user IDs. Manage `member_consent` separately from the business outcome. A channel closing does not confirm a deal. |
+| `negotiation_messages` | Insert once per `(negotiation_id, sender_id, client_message_id)`. The pilot uses a stable 64-character digest of the wire message ID and a non-null sender. Keep `visible_to`-restricted and recalled rows local. Only send the exact text the member approved. |
+
+Never project `contacts_json`, `phone`, `email`, `ai_answer`, `agent_memory_documents` or `agent_memories` into cards, drafts, match reasons or logs. Personal agents may score locally. Maintain explicit grants per partner, check blocks at invitation time and persist the local ID mappings along with delivery receipts when integrating a database.

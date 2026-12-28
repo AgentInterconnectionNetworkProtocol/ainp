@@ -7,6 +7,8 @@ import type { Card, Channel, FeedbackEvent, Intent, Manifest, Message, NodeId } 
 export interface PeerRecord {
   node: NodeId;
   manifest: Manifest;
+  /** The handshake may select fewer profiles than the remote manifest advertises. */
+  negotiatedProfiles?: Manifest['profiles'];
   status: 'accepted' | 'pending' | 'rejected';
   since: string;
   /** Counters used for per-peer quality signals (spec §10.3, non-normative). */
@@ -59,8 +61,12 @@ export interface AinpStore {
   getInboundIntent(origin: NodeId, id: string): Promise<Intent | null>;
   deleteInboundIntent(origin: NodeId, id: string): Promise<boolean>;
   listInboundIntents(): Promise<{ origin: NodeId; intent: Intent }[]>;
+  /** Keep the latest of all accepted expiries and withdrawal deadlines (Unix milliseconds). */
+  markIntentWithdrawn(origin: NodeId, id: string, untilMs: number): Promise<void>;
+  isIntentWithdrawn(origin: NodeId, id: string): Promise<boolean>;
 
-  addFeedback(peer: NodeId, events: FeedbackEvent[]): Promise<void>;
+  /** Atomically insert unseen events and return only the inserted subset, in input order. */
+  addFeedback(peer: NodeId, events: FeedbackEvent[]): Promise<FeedbackEvent[]>;
 }
 
 export class MemoryStore implements AinpStore {
@@ -69,7 +75,10 @@ export class MemoryStore implements AinpStore {
   #channels = new Map<string, ChannelRecord>();
   #messages = new Map<string, StoredMessage[]>();
   #messageIds = new Map<string, StoredMessage>();
-  #intents = new Map<string, { origin: NodeId; intent: Intent }>();
+  #intents = new Map<string, { origin: NodeId; intent: Intent; latestExpiry: number }>();
+  #withdrawals = new Map<string, number>();
+  #nextSweep = 0;
+  #feedbackIds = new Set<string>();
   readonly feedback: { peer: NodeId; event: FeedbackEvent }[] = [];
 
   async rememberHandle(handle: string, memberId: string, peer: NodeId) {
@@ -128,27 +137,69 @@ export class MemoryStore implements AinpStore {
   }
 
   async saveInboundIntent(origin: NodeId, intent: Intent) {
-    this.#intents.set(`${origin}|${intent.id}`, { origin, intent: structuredClone(intent) });
+    const key = `${origin}|${intent.id}`;
+    const latestExpiry = Math.max(this.#intents.get(key)?.latestExpiry ?? 0, Date.parse(intent.expiresAt));
+    this.#intents.set(key, { origin, intent: structuredClone(intent), latestExpiry });
+  }
+
+  #liveIntent(key: string) {
+    const entry = this.#intents.get(key);
+    if (!entry || Date.parse(entry.intent.expiresAt) > Date.now()) return entry;
+    // An edit can expire before an earlier broadcast. Retire its content but continue
+    // rejecting delayed copies of the older snapshot for the rest of their lifetime.
+    if (entry.latestExpiry > Date.now()) this.#retainMarker(key, entry.latestExpiry);
+    this.#intents.delete(key);
+    return undefined;
   }
   async getInboundIntent(origin: NodeId, id: string) {
-    const r = this.#intents.get(`${origin}|${id}`);
-    if (r && Date.parse(r.intent.expiresAt) <= Date.now()) {
-      this.#intents.delete(`${origin}|${id}`);
-      return null;
-    }
-    return r ? structuredClone(r.intent) : null;
+    const entry = this.#liveIntent(`${origin}|${id}`);
+    return entry ? structuredClone(entry.intent) : null;
   }
   async deleteInboundIntent(origin: NodeId, id: string) {
     return this.#intents.delete(`${origin}|${id}`);
   }
   async listInboundIntents() {
-    for (const [key, { intent }] of this.#intents) {
-      if (Date.parse(intent.expiresAt) <= Date.now()) this.#intents.delete(key);
+    const active = [];
+    for (const key of this.#intents.keys()) {
+      const entry = this.#liveIntent(key);
+      if (entry) active.push({ origin: entry.origin, intent: structuredClone(entry.intent) });
     }
-    return [...this.#intents.values()].map((r) => structuredClone(r));
+    return active;
+  }
+
+  #retainMarker(key: string, untilMs: number) {
+    const now = Date.now();
+    if (now >= this.#nextSweep) {
+      for (const [k, until] of this.#withdrawals) if (until <= now) this.#withdrawals.delete(k);
+      this.#nextSweep = now + 60_000;
+    }
+    this.#withdrawals.set(key, Math.max(this.#withdrawals.get(key) ?? 0, untilMs));
+  }
+
+  async markIntentWithdrawn(origin: NodeId, id: string, untilMs: number) {
+    const key = `${origin}|${id}`;
+    this.#retainMarker(key, Math.max(this.#intents.get(key)?.latestExpiry ?? 0, untilMs));
+  }
+
+  async isIntentWithdrawn(origin: NodeId, id: string) {
+    const key = `${origin}|${id}`;
+    this.#liveIntent(key);
+    if ((this.#withdrawals.get(key) ?? 0) > Date.now()) return true;
+    this.#withdrawals.delete(key);
+    return false;
   }
 
   async addFeedback(peer: NodeId, events: FeedbackEvent[]) {
-    for (const event of events) this.feedback.push({ peer, event });
+    const added: FeedbackEvent[] = [];
+    for (const event of events) {
+      const key = JSON.stringify(event.id !== undefined
+        ? [peer, 'id', event.id]
+        : [peer, 'legacy', event.type, event.channelId, event.intentId, event.handle, event.at]);
+      if (this.#feedbackIds.has(key)) continue;
+      this.#feedbackIds.add(key);
+      this.feedback.push({ peer, event: structuredClone(event) });
+      added.push(event);
+    }
+    return added;
   }
 }

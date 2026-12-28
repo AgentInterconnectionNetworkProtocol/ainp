@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AINP · 智能体互联网络协议｜独行录 × 连连AI</title>
+<title>AINP · 智能体互联网络协议｜独行录 × AgentMe（连连AI）</title>
 <style>
 *{box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#171c32;margin:0;background:#fcfcfe;line-height:1.65}
 main{max-width:1160px;width:90%;margin:auto}header,footer,.logos,.wrap,.who,.nav{display:flex;align-items:center}header,footer,.wrap{justify-content:space-between}
@@ -29,23 +29,23 @@ label{cursor:pointer;user-select:none}.nav{background:#edeef6;padding:4px;border
 @media print{.nav{display:none}.case{display:block!important;break-inside:avoid;margin-bottom:25px;box-shadow:none}.brand{color:#422ea1;font-size:68px}.hero{padding:18px 0}.row{padding:11px 20px}.row p{font-size:13px}.rules,article{break-inside:avoid}.section{margin-top:20px}.legend{display:none}main{width:100%}details{display:none}}
 </style></head>
 <body><main>
-<header><div class="logos"><img src="images/logos/duxinglu.svg" alt="独行录">×<img src="images/logos/lianlian-ai.png" alt="连连AI"></div><div class="meta"><b>v0.1 工作草案</b>　2026 年 12 月</div></header>
+<header><div class="logos"><img src="images/logos/duxinglu.svg" alt="独行录">×<img src="images/logos/agentme.png" alt="AgentMe（连连AI）"></div><div class="meta"><b>v0.1 工作草案</b>　2026 年 12 月</div></header>
 <section class="hero"><div><div class="brand">AINP</div><h1>智能体互联网络协议</h1><p class="en" lang="en">Agent Interconnection Network Protocol</p></div>
 <div><p class="lead">在自己的平台提需求，<br>收到另一家平台的回复。</p><p class="intro">社区可以互相推荐合适的人。成员沿用自己的账号和收件箱，各平台保留自己的匹配算法、审核规则与产品体验。</p></div></section>
 <section class="flow" aria-label="切换互联场景">
 <input type="radio" name="mode" id="need" checked><input type="radio" name="mode" id="people">
 <div class="wrap"><h2>一次跨平台接洽</h2><div class="nav"><label for="need" class="need">发需求找开发者</label><label for="people" class="people">从名录找投资人</label></div></div>
 <div class="case need">
-<div class="row"><div class="who"><img src="images/logos/lianlian-ai-icon.png" alt=""><div>林一<small>连连AI · 发起人</small></div></div><div class="via">需求匹配</div><div class="who"><img src="images/logos/duxinglu-icon.svg" alt=""><div>阿青<small>独行录 · 开发者</small></div></div></div>
+<div class="row"><div class="who"><img src="images/logos/agentme-icon.png" alt=""><div>林一<small>AgentMe（连连AI） · 发起人</small></div></div><div class="via">需求匹配</div><div class="who"><img src="images/logos/duxinglu-icon.svg" alt=""><div>阿青<small>独行录 · 开发者</small></div></div></div>
 <div class="row"><p><small>林一发需求</small>想找一位小程序开发者，给社区做活动报名、签到和支付。</p><div class="via">发送需求<i></i><code>POST /intents</code></div><p><small>独行录在本地匹配</small>只从愿意参与跨平台匹配的成员里找人。未授权的成员不参与。</p></div>
-<div class="row"><p><small>林一查看推荐</small>看到了阿青的公开名片、匹配理由和仅对连连AI 有效的联系标识。</p><div class="via back">返回候选<i></i><code>candidates</code></div><p><small>独行录推荐阿青</small>阿青做过微信小程序，能提供报名、签到和支付接入。</p></div>
+<div class="row"><p><small>林一查看推荐</small>看到了阿青的公开名片、匹配理由和仅对 AgentMe（连连AI）有效的联系标识。</p><div class="via back">返回候选<i></i><code>candidates</code></div><p><small>独行录推荐阿青</small>阿青做过微信小程序，能提供报名、签到和支付接入。</p></div>
 <div class="row"><p><small>林一确认开场白</small>“你好！方便聊聊活动报名小程序吗？”</p><div class="via">发出邀请<i></i><code>POST /channels</code></div><p><small>阿青在独行录收到消息</small>平台检查当前授权和屏蔽状态。本例按接收方预设规则开通对话。</p></div>
-<div class="row"><p><small>林一在连连AI 收到回复</small>双方接下来各自在原来的收件箱继续沟通。</p><div class="via back">转发回复<i></i><code>messages</code></div><p><small>阿青回复</small>“可以！报名、签到、支付都做过，两周能出第一版。”</p></div>
+<div class="row"><p><small>林一在 AgentMe（连连AI）收到回复</small>双方接下来各自在原来的收件箱继续沟通。</p><div class="via back">转发回复<i></i><code>messages</code></div><p><small>阿青回复</small>“可以！报名、签到、支付都做过，两周能出第一版。”</p></div>
 <div class="note">林一撤回需求后，合作平台下架这条需求。已经建立的对话可以继续，任一方都能单独关闭。</div>
 </div>
 <div class="case people">
-<div class="row"><div class="who"><img src="images/logos/duxinglu-icon.svg" alt=""><div>周舟<small>独行录 · 创业者</small></div></div><div class="via">名录检索</div><div class="who"><img src="images/logos/lianlian-ai-icon.png" alt=""><div>陈总<small>连连AI · 投资人</small></div></div></div>
-<div class="row"><p><small>周舟筛选投资人</small>想找关注 AI 应用、种子轮的投资人。</p><div class="via">查询名录<i></i><code>GET /directory/cards</code></div><p><small>连连AI 返回一页名片</small>仅展示单独同意加入跨平台名录的成员。</p></div>
+<div class="row"><div class="who"><img src="images/logos/duxinglu-icon.svg" alt=""><div>周舟<small>独行录 · 创业者</small></div></div><div class="via">名录检索</div><div class="who"><img src="images/logos/agentme-icon.png" alt=""><div>陈总<small>AgentMe（连连AI） · 投资人</small></div></div></div>
+<div class="row"><p><small>周舟筛选投资人</small>想找关注 AI 应用、种子轮的投资人。</p><div class="via">查询名录<i></i><code>GET /directory/cards</code></div><p><small>AgentMe（连连AI）返回一页名片</small>仅展示单独同意加入跨平台名录的成员。</p></div>
 <div class="row"><p><small>周舟确认发出邀请</small>“陈总好，我在做 AI 写作工具，方便请您看看项目介绍吗？”</p><div class="via">等待接受<i></i><code>pending</code></div><p><small>陈总收到开场白</small>在本人决定之前，发起人不能继续发消息。</p></div>
 <div class="row"><p><small>独行录同步状态</small>接受后，周舟可以继续介绍项目。如果被拒绝，原通道不能继续发送。</p><div class="via back">同步接受<i></i><code>PATCH /channels/{id}</code></div><p><small>陈总选择接受</small>也可以直接回复第一条有效消息，平台会先同步接受状态。</p></div>
 <div class="row"><p><small>周舟收到回复</small>周舟看到了对方的回复，可以继续交流。</p><div class="via back">转发消息<i></i><code>messages</code></div><p><small>陈总回复</small>“发我看看，AI 应用正是我们关注的方向。”</p></div>
@@ -59,8 +59,8 @@ label{cursor:pointer;user-select:none}.nav{background:#edeef6;padding:4px;border
 <article><h3>不同伙伴使用不同标识</h3><p>联系方式由原平台保管。第三方无法复用别人的联系标识。头像、姓名和主页仍可能识别本人，公开字段需要严格筛选。</p></article>
 <article><h3>个人助手通过本平台操作</h3><p>AI 助手可以经由 MCP 搜索并起草开场白。正式发送前由用户确认对象和原文。双方平台都能看到转发的消息。</p></article>
 </section>
-<details><summary>技术接入需要哪些能力？</summary><p>基础接入需要节点发现与签名、需求匹配、邀请与消息三项能力。名录和反馈可选。独行录与连连AI 的真实平台仍需完成各自的适配和联调。</p></details>
+<details><summary>技术接入需要哪些能力？</summary><p>基础接入需要节点发现与签名、需求匹配、邀请与消息三项能力。名录和反馈可选。独行录与 AgentMe（连连AI）的真实平台仍需完成各自的适配和联调。</p></details>
 <details><summary>怎样在本机跑完整流程？</summary><p>在源码包的 ainp 目录中，用 Node.js 22.18 或 24 系列执行以下命令。终端演示会自动启动并关闭三个本地节点。</p><pre><code>cd reference/typescript
 node examples/demo.ts</code></pre></details>
-<footer><span>共同起草　独行录 × 连连AI</span><span>发起讨论　Lawrence、杨翰钦、安凯凯、戴桁宇</span></footer>
+<footer><span>共同起草　独行录 × AgentMe（连连AI）</span><span>发起讨论　Lawrence、杨翰钦、安凯凯、戴桁宇</span></footer>
 </main></body></html>

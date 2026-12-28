@@ -29,15 +29,43 @@ export interface InboxItem {
   state?: string;
 }
 
-export class DemoPlatform implements PlatformAdapter {
+/** Shared presentation of partner posts, keyed independently of local post IDs. */
+export class BroadcastFeed {
+  #broadcasts = new Map<string, { origin: NodeId; intent: Intent }>();
+
+  get externalFeed() {
+    return this.activeBroadcasts(Date.now());
+  }
+
+  /** Inspect visibility at a time boundary without advancing the live feed's clock. */
+  activeBroadcasts(now: number) {
+    const visible = [];
+    for (const [key, item] of this.#broadcasts) {
+      const expiry = Date.parse(item.intent.expiresAt);
+      if (expiry > now) visible.push(item);
+      else if (expiry <= Date.now()) this.#broadcasts.delete(key);
+    }
+    return visible;
+  }
+
+  async onIntentBroadcast({ origin, intent }: { origin: NodeId; intent: Intent }) {
+    this.#broadcasts.set(`${origin}|${intent.id}`, { origin, intent: structuredClone(intent) });
+  }
+
+  async onIntentWithdrawn({ origin, intentId }: { origin: NodeId; intentId: string }) {
+    this.#broadcasts.delete(`${origin}|${intentId}`);
+  }
+}
+
+export class DemoPlatform extends BroadcastFeed implements PlatformAdapter {
   readonly name: string;
   readonly members = new Map<string, DemoMember>();
   readonly inbox: InboxItem[] = [];
-  #broadcasts = new Map<string, { origin: NodeId; intent: Intent }>();
   readonly feedback: { peer: NodeId; events: FeedbackEvent[] }[] = [];
   acceptance: 'auto' | 'member_consent';
 
   constructor(name: string, members: DemoMember[], acceptance: 'auto' | 'member_consent' = 'member_consent') {
+    super();
     this.name = name;
     this.acceptance = acceptance;
     for (const m of members) this.members.set(m.id, structuredClone(m));
@@ -87,24 +115,13 @@ export class DemoPlatform implements PlatformAdapter {
     this.inbox.push({ memberId: e.memberId, kind: 'message', channelId: e.channel.id, from: e.remote?.displayName ?? e.message.from, text: e.message.text });
   }
 
-  async onChannelState(e: { channel: Channel; memberId: string }) {
-    this.inbox.push({ memberId: e.memberId, kind: 'channel_state', channelId: e.channel.id, state: e.channel.state });
-  }
-
-  get externalFeed() {
-    const now = Date.now();
-    for (const [key, { intent }] of this.#broadcasts) {
-      if (Date.parse(intent.expiresAt) <= now) this.#broadcasts.delete(key);
+  async onChannelState(e: { channel: Channel; memberId: string; initial?: boolean }) {
+    if (e.initial) {
+      const request = this.inbox.find((item) => item.kind === 'channel_request' && item.channelId === e.channel.id);
+      if (request) request.state = e.channel.state;
+      return;
     }
-    return [...this.#broadcasts.values()];
-  }
-
-  async onIntentBroadcast({ origin, intent }: { origin: NodeId; intent: Intent }) {
-    this.#broadcasts.set(`${origin}|${intent.id}`, { origin, intent: structuredClone(intent) });
-  }
-
-  async onIntentWithdrawn({ origin, intentId }: { origin: NodeId; intentId: string }) {
-    this.#broadcasts.delete(`${origin}|${intentId}`);
+    this.inbox.push({ memberId: e.memberId, kind: 'channel_state', channelId: e.channel.id, state: e.channel.state });
   }
 
   async onFeedback(e: { peer: NodeId; events: FeedbackEvent[] }) {

@@ -4,8 +4,8 @@
 
 | | |
 |---|---|
-| **Drafting platforms** | 独行录 (opcmenu.com) · 连连AI |
-| **Founding meeting participants** | Lawrence (独行录) · 杨翰钦 (连连AI) · 安凯凯 (连连AI) · 戴桁宇 (连连AI) |
+| **Drafting platforms** | [独行录](https://opcmenu.com) · [AgentMe (连连AI)](https://agent-me.cn) |
+| **Founding meeting participants** | Lawrence (独行录) · 杨翰钦, 安凯凯 and 戴桁宇 from AgentMe (连连AI) |
 | **Reference implementation** | [`reference/typescript`](../reference/typescript) |
 | **JSON Schemas** | [`schemas/`](../schemas) |
 | **License** | Apache License 2.0 |
@@ -49,7 +49,7 @@ The arrangement resembles email. A person’s AI agent talks to their *home plat
 
 ```mermaid
 flowchart LR
-  subgraph A["Platform A (e.g. 连连AI)"]
+  subgraph A["Platform A · AgentMe (连连AI)"]
     a1((member)) --- AN[AINP node]
   end
   subgraph B["Platform B (e.g. 独行录)"]
@@ -232,9 +232,9 @@ The receiver **MUST**:
 
 1. Reject the request if any required signature header is missing or malformed (`unauthenticated`). Reject incompatible major versions as specified in §5.4.
 2. Reject if `|now − timestamp| > 300` seconds.
-3. Fetch (or use a cached copy of) the sender's manifest from `<AINP-Node>/.well-known/ainp.json`; find the key by `AINP-Key`. If the key is unknown, refetch the manifest once (key rotation) before rejecting.
+3. On an allowlist node, check the sender's admission before discovery (§5.6). Fetch the sender's manifest from `<AINP-Node>/.well-known/ainp.json` or use a cached copy. Find the key by `AINP-Key`. If a cached manifest lacks the key, refresh it once before rejecting.
 4. Rebuild the signing string using **its own node id** as the receiver and verify the signature.
-5. Reject a `(sender, nonce)` pair seen within the last 600 seconds (replay).
+5. Reject a `(sender, nonce)` pair seen within the last 600 seconds (replay). A full cache MUST keep live entries. Receivers unable to record a new nonce SHOULD return `rate_limited`.
 
 Binding the receiver's node id stops a captured request from being replayed to a different node; timestamp + nonce stop replays to the same node. TLS provides confidentiality.
 
@@ -269,7 +269,7 @@ Every non-2xx response **MUST** carry this body:
 {
   "error": {
     "code": "rate_limited",
-    "message": "too many intents from https://lianlian.ai",
+    "message": "too many intents from https://agent-me.cn",
     "retryable": true,
     "retryAfter": 42,
     "exits": [
@@ -299,7 +299,7 @@ AINP has no central registry. Two nodes become peers by exchanging `hello`:
 
 <!-- schema: HelloRequest -->
 ```json
-{ "manifestUrl": "https://lianlian.ai/.well-known/ainp.json", "message": "Hi from 连连AI" }
+{ "manifestUrl": "https://agent-me.cn/.well-known/ainp.json", "message": "Hi from AgentMe (连连AI)" }
 ```
 
 Response `200`:
@@ -310,16 +310,16 @@ Response `200`:
 ```
 
 - `status` is `accepted`, `pending` (an operator must approve) or `rejected`.
-- `profiles` lists the profiles both nodes support, at the negotiated version.
+- `profiles` lists the profiles both nodes support, at the negotiated version. After a handshake, a caller MUST restrict requests to the profiles present in both manifests and the handshake result. Refresh the agreement with `hello` after changes.
 - `manifestUrl`, when present, **MUST** be on the sender's origin.
-- On a node with `policy.peering = "open"`, any correctly signed node is treated as accepted, with or without `hello`. On `allowlist`, every route except `/hello` **MUST** fail with `peer_not_allowed` until the operator accepts the peer.
+- On a node with `policy.peering = "open"`, any correctly signed node is treated as accepted, with or without `hello`. On `allowlist`, the only signed route available before acceptance is `POST /hello`. For other signed routes, reject unapproved senders with `peer_not_allowed` before any outbound manifest lookup. Accepted peers still require signature verification.
 - A node MAY reject or later revoke a peer at any time (e.g. after abuse reports). Revocation is local: subsequent requests fail with `peer_not_allowed`.
 - Nodes SHOULD call `hello` again after rotating keys or changing profiles, so peers can refresh caches.
 
 ### 5.7 Idempotency and limits
 
 - `POST /channels` is idempotent on `requestId`; messages are idempotent on `message.id`; intents are keyed by `(origin node, intent.id)`.
-- Hosts **SHOULD** rate-limit per peer and answer `rate_limited` with `retryAfter`. Reference defaults: 60 intents, 30 channel opens, 300 messages and 60 directory pages per peer per minute.
+- Hosts **SHOULD** rate-limit per peer and answer `rate_limited` with `retryAfter`. The reference defaults per minute are 20 handshakes, 60 intents, 30 channel opens, 300 messages, 60 directory pages and 60 feedback batches.
 - Request bodies larger than 256 KiB MAY be rejected with `bad_request`.
 
 ---
@@ -402,7 +402,7 @@ Schema: [`schemas/card.schema.json`](../schemas/card.schema.json).
   "tags": ["小程序", "活动报名", "支付"],
   "locale": "zh-CN",
   "location": { "city": "杭州", "remote": true },
-  "requester": { "handle": "h_Pq3sV0mXc9LrT2bYw8nKa1@lianlian.ai", "displayName": "林一", "headline": "OPC 社区主理人" },
+  "requester": { "handle": "h_Pq3sV0mXc9LrT2bYw8nKa1@agent-me.cn", "displayName": "林一", "headline": "OPC 社区主理人" },
   "visibility": "broadcast",
   "createdAt": "2026-12-09T12:00:00Z",
   "expiresAt": "2026-12-12T12:00:00Z",
@@ -445,8 +445,8 @@ Schema: [`schemas/intent.schema.json`](../schemas/intent.schema.json).
 {
   "id": "ch_kpB2H5d7KfpMWf_MG4mx5Q",
   "host": "https://opcmenu.com",
-  "origin": "https://lianlian.ai",
-  "from": { "handle": "h_Pq3sV0mXc9LrT2bYw8nKa1@lianlian.ai", "displayName": "林一" },
+  "origin": "https://agent-me.cn",
+  "from": { "handle": "h_Pq3sV0mXc9LrT2bYw8nKa1@agent-me.cn", "displayName": "林一" },
   "to": "h_nTczYLqNYahlIWiKuHGLk6@opcmenu.com",
   "intentId": "in_5f0c9a7e2b8d4c1fa3e6",
   "state": "open",
@@ -483,8 +483,8 @@ Schema: [`schemas/intent.schema.json`](../schemas/intent.schema.json).
 ```mermaid
 sequenceDiagram
   autonumber
-  participant M as Member (连连AI)
-  participant O as Origin node (连连AI)
+  participant M as Member at AgentMe (连连AI)
+  participant O as AgentMe (连连AI) origin
   participant H as Host node (独行录)
   participant U as Host members
   M->>O: post a need
@@ -508,7 +508,7 @@ sequenceDiagram
     "id": "in_5f0c9a7e2b8d4c1fa3e6",
     "type": "talent",
     "title": "找能做微信小程序的开发者，给 OPC 社区做活动报名系统",
-    "requester": { "handle": "h_Pq3sV0mXc9LrT2bYw8nKa1@lianlian.ai", "displayName": "林一" },
+    "requester": { "handle": "h_Pq3sV0mXc9LrT2bYw8nKa1@agent-me.cn", "displayName": "林一" },
     "visibility": "match_only",
     "createdAt": "2026-12-09T12:00:00Z",
     "expiresAt": "2026-12-12T12:00:00Z"
@@ -544,6 +544,10 @@ Response `200`:
 
 An empty `candidates` array is a valid, successful answer.
 
+The host upserts one current snapshot per `(origin node, intent.id)`. The requester handle MUST stay the same. An origin updating the snapshot SHOULD advance `createdAt`. The host MUST reject an older snapshot or a change of requester with `409 conflict`. At the same timestamp, `match_only` takes precedence over `broadcast`. Other ties replace the current snapshot. A successful update may recompute candidates but MUST NOT create a second feed entry. Changing to `match_only` removes any previous broadcast.
+
+Withdrawal takes precedence over updates. A submission matching a retained withdrawal marker (§7.2) MUST return `409 conflict` before matching or publication.
+
 ### 7.2 Withdraw an intent
 
 `DELETE /intents/{intentId}` returns `200`. The `deleted` flag is false when there was no matching intent for the calling node.
@@ -553,7 +557,11 @@ An empty `candidates` array is a valid, successful answer.
 { "deleted": true }
 ```
 
-The host **SHOULD** remove a withdrawn broadcast intent from its members' view. Channels already opened are unaffected.
+The host MUST remove the broadcast from view and retain a withdrawal marker for `(origin node, intentId)`, even if deletion arrives before submission or is repeated. A repeated deletion MUST NOT shorten retention. Keep the marker at least until the latest expiry across accepted snapshots or for 24 hours after withdrawal, whichever is later. If no copy exists, cover the expected delivery and retry window (at least 24 hours, 72 hours in the reference implementation). The marker requires no member or intent content.
+
+If an edit shortens the expiry, a host MUST prevent older snapshots from reappearing between the new and old expiry times. The reference store retains only a marker during that interval.
+
+An origin MUST stop retrying a withdrawn intent and use a fresh id to republish. Withdraw from every attempted destination, including peers whose acknowledgement was lost. Channels already opened are unaffected.
 
 ### 7.3 Fan-out
 
@@ -568,8 +576,8 @@ A **channel** is a conversation between an origin member and a host member, rela
 ```mermaid
 sequenceDiagram
   autonumber
-  participant A as 林一 @ 连连AI
-  participant O as 连连AI node
+  participant A as 林一 @ AgentMe (连连AI)
+  participant O as AgentMe (连连AI) node
   participant H as 独行录 node
   participant B as 阿青 @ 独行录
   A->>O: contact candidate + opener
@@ -593,10 +601,10 @@ sequenceDiagram
 ```json
 {
   "requestId": "7c1d4c0e-6a54-4f0c-9b9e-1f2f7a0c3d11",
-  "from": { "handle": "h_Pq3sV0mXc9LrT2bYw8nKa1@lianlian.ai", "displayName": "林一" },
+  "from": { "handle": "h_Pq3sV0mXc9LrT2bYw8nKa1@agent-me.cn", "displayName": "林一" },
   "to": "h_nTczYLqNYahlIWiKuHGLk6@opcmenu.com",
   "intentId": "in_5f0c9a7e2b8d4c1fa3e6",
-  "opener": { "text": "你好！我在连连AI上做 OPC 社区，想做一个活动报名小程序，方便聊聊吗？" }
+  "opener": { "text": "你好！我在 AgentMe（连连AI）上做 OPC 社区，想做一个活动报名小程序，方便聊聊吗？" }
 }
 ```
 
@@ -636,6 +644,10 @@ stateDiagram-v2
 
 Repeating a transition to the current state is a no-op (`200`). Other invalid transitions fail with `conflict`.
 
+Both `closed` and `declined` are irreversible. In particular, `PATCH {state: "open"}` on a closed channel MUST return `409 conflict`. If an acceptance and a close cross, both sides MUST preserve the close, including when a delayed acceptance receipt arrives. Serialize local state changes and recheck the latest state before applying a receipt.
+
+After `conflict` or `channel_not_open` on a decision or message, the sender SHOULD read the channel (§8.5). If the same channel and participants are confirmed in a terminal state, update any non-terminal local copy and notify the local application. Return the original write error to the caller.
+
 ### 8.3 The opener
 
 The opener is the only message an origin member can send before the channel is `open`. Both nodes record it as the first message of the channel with the deterministic id:
@@ -673,7 +685,7 @@ Only participant nodes may read a channel. Useful for state reconciliation after
 ```json
 {
   "cards": [
-    { "handle": "h_SjJyS01ST2tnb19NUmVMSg@lianlian.ai", "displayName": "陈总", "roles": ["investor"], "tags": ["AI"] }
+    { "handle": "h_SjJyS01ST2tnb19NUmVMSg@agent-me.cn", "displayName": "陈总", "roles": ["investor"], "tags": ["AI"] }
   ],
   "nextCursor": "c_2"
 }
@@ -698,8 +710,8 @@ Only participant nodes may read a channel. Useful for state reconciliation after
 {
   "events": [
     { "type": "channel.replied", "channelId": "ch_kpB2H5d7KfpMWf_MG4mx5Q", "intentId": "in_5f0c9a7e2b8d4c1fa3e6", "at": "2026-12-09T12:05:00Z" },
-    { "type": "deal.completed", "channelId": "ch_kpB2H5d7KfpMWf_MG4mx5Q", "at": "2026-12-20T09:00:00Z", "note": "signed" },
-    { "type": "report.spam", "handle": "h_SjJyS01ST2tnb19NUmVMSg@lianlian.ai", "at": "2026-12-09T13:00:00Z" }
+    { "id": "ev_deal_42", "type": "deal.completed", "channelId": "ch_kpB2H5d7KfpMWf_MG4mx5Q", "at": "2026-12-20T09:00:00Z", "note": "signed" },
+    { "type": "report.spam", "handle": "h_SjJyS01ST2tnb19NUmVMSg@agent-me.cn", "at": "2026-12-09T13:00:00Z" }
   ]
 }
 ```
@@ -711,7 +723,9 @@ Response `202` confirms the full batch. The accepted count equals the number of 
 { "accepted": 3 }
 ```
 
-1–100 events per request. Event types: §14.4.
+Send 1–100 events per request (§14.4). An event MAY include an `id` of 1–128 characters with at least one non-whitespace character. Senders SHOULD generate a unique id per event and reuse it on every retry.
+
+Receivers MUST deduplicate within and across batches by `(sending node, id)`. For events without an id, use `(sending node, type, channelId, intentId, handle, at)`, treating each omitted field as absent. Keep `at` stable on retry. A note change alone does not create another event. Only new events reach the application and affect statistics. The `accepted` count includes duplicates.
 
 ### 10.2 Use
 
@@ -730,7 +744,7 @@ Members increasingly act through personal AI agents (Claude, ChatGPT, Codex, Cur
 > **An agent talks to its member's home node (typically over MCP with OAuth). The home node talks AINP to the network.**
 > This is the mail-client / mail-server split: MUA ↔ MTA.
 
-A node that offers an MCP server SHOULD expose at least the following tools (names are RECOMMENDED for cross-platform familiarity):
+A node that offers an MCP server SHOULD expose the following tools for negotiated profiles. Names are RECOMMENDED for cross-platform familiarity.
 
 | Tool | Maps to | Side effects |
 |---|---|---|
@@ -744,6 +758,8 @@ A node that offers an MCP server SHOULD expose at least the following tools (nam
 Requirements for agent-facing tools:
 
 - Tools that send text to another person **MUST** require the agent to obtain the member's confirmation of the exact text (state this in the tool description).
+- `ainp_open_channel` accepts an optional `requestId`. `ainp_send_message` accepts an optional `messageId` mapped to `message.id`. For retryable writes, supply a unique id on the first call. After a timeout or lost receipt the caller MUST reuse that id with the same recipient and content. Each HTTP attempt still uses a fresh nonce. An MCP request id alone provides no delivery deduplication.
+- List `ainp_browse_directory` only if an accepted peer negotiated `directory`. Check the selected peer again at invocation. For a Basic peer return `unsupported_profile` with an exit directing the caller to `ainp_find_people`.
 - Errors returned to agents **SHOULD** be the AINP error body (§5.5) so that `retryable` and `exits` reach the model.
 - Agents **MUST NOT** be given handles that were issued to other members, nor the node's signing keys.
 
@@ -789,7 +805,8 @@ Before connecting live systems, partners should agree on their respective data h
 - **Node identity.** Verify the HTTPS origin, the manifest and each request signature (§5.3). The signature authenticates the node. The home platform authenticates the member.
 - **Replay.** Check the timestamp, nonce and receiver binding. Multiple server instances need a shared nonce store.
 - **Handle spoofing.** Hosts verify that `requester.handle` / `from.handle` authorities match the calling node, and that `to` handles were issued to that caller.
-- **Key compromise.** Rotate by publishing a new key, then removing the old one (or setting `notAfter`); call `hello` on peers. Verifiers refetch manifests on unknown key ids.
+- **Key rotation.** Publish both public keys under distinct ids before changing the active signer. Set `notAfter` on the retiring key, refresh peers with `hello` and remove the old key after the overlap. For a compromised key, revoke it immediately and coordinate cache invalidation with peers.
+- **Discovery.** Restrict outbound connections to approved destinations at the network boundary, including discovery during `POST /hello`. The reference client caps manifests at 256 KiB and caches up to 1,000 entries.
 - **Denial of service.** Rate limits, body size limits, short timeouts on outbound calls, and caching of peer manifests.
 - **Injection into agents.** Intent and message text is untrusted input. Agent bindings SHOULD mark remote content as such in their prompts and never execute instructions found in it.
 - **Enumeration.** Pairwise, non-sequential handles and opt-in directories limit enumeration; directory paging SHOULD be capped.
@@ -859,7 +876,7 @@ The reference implementation's test-suite ([`reference/typescript/test`](../refe
 
 ## Appendix A — Complete example exchange
 
-`连连AI` (`https://lianlian.ai`) asks `独行录` (`https://opcmenu.com`, endpoint `https://api.opcmenu.com/ainp/v1`) for a mini-program developer. All accounts, hosts and endpoint paths in this example are illustrative. Signature headers are abbreviated. Regenerate the keys, timestamps, nonces and signatures for a live exchange.
+`AgentMe (连连AI)` (node `https://agent-me.cn`, endpoint `https://agent-me.cn/api/ainp/v1`) asks `独行录` (`https://opcmenu.com`, endpoint `https://api.opcmenu.com/ainp/v1`) for a mini-program developer. The platform domains identify the drafters. The accounts are fictional and the AINP routes illustrate a proposed integration. Signature headers are abbreviated. Regenerate the keys, timestamps, nonces and signatures for a live exchange.
 
 **1. Hello**
 
@@ -868,14 +885,14 @@ The reference implementation's test-suite ([`reference/typescript/test`](../refe
 POST /ainp/v1/hello HTTP/1.1
 Host: api.opcmenu.com
 AINP-Version: 0.1
-AINP-Node: https://lianlian.ai
+AINP-Node: https://agent-me.cn
 AINP-Key: k-2026-12
 AINP-Timestamp: 1796817600
 AINP-Nonce: 3q2-7wAAAAAAAAAAAAAAAA
 AINP-Signature: 0n5c…Qw
 Content-Type: application/json; charset=utf-8
 
-{"manifestUrl":"https://lianlian.ai/.well-known/ainp.json"}
+{"manifestUrl":"https://agent-me.cn/.well-known/ainp.json"}
 ```
 
 <!-- schema: HelloResponse -->
@@ -892,7 +909,7 @@ HTTP/1.1 200 OK
 POST /ainp/v1/intents HTTP/1.1
 …signature headers…
 
-{"intent":{"id":"in_5f0c9a7e2b8d4c1fa3e6","type":"talent","title":"找能做微信小程序的开发者，给 OPC 社区做活动报名系统","tags":["小程序","活动报名"],"requester":{"handle":"h_Pq3sV0mXc9LrT2bYw8nKa1@lianlian.ai","displayName":"林一","headline":"OPC 社区主理人"},"visibility":"broadcast","createdAt":"2026-12-09T12:00:00Z","expiresAt":"2026-12-12T12:00:00Z"},"maxCandidates":3}
+{"intent":{"id":"in_5f0c9a7e2b8d4c1fa3e6","type":"talent","title":"找能做微信小程序的开发者，给 OPC 社区做活动报名系统","tags":["小程序","活动报名"],"requester":{"handle":"h_Pq3sV0mXc9LrT2bYw8nKa1@agent-me.cn","displayName":"林一","headline":"OPC 社区主理人"},"visibility":"broadcast","createdAt":"2026-12-09T12:00:00Z","expiresAt":"2026-12-12T12:00:00Z"},"maxCandidates":3}
 ```
 
 <!-- schema: SubmitIntentResponse -->
@@ -909,22 +926,22 @@ HTTP/1.1 200 OK
 POST /ainp/v1/channels HTTP/1.1
 …signature headers…
 
-{"requestId":"7c1d4c0e-6a54-4f0c-9b9e-1f2f7a0c3d11","from":{"handle":"h_Pq3sV0mXc9LrT2bYw8nKa1@lianlian.ai","displayName":"林一"},"to":"h_nTczYLqNYahlIWiKuHGLk6@opcmenu.com","intentId":"in_5f0c9a7e2b8d4c1fa3e6","opener":{"text":"你好！方便聊聊活动报名小程序吗？"}}
+{"requestId":"7c1d4c0e-6a54-4f0c-9b9e-1f2f7a0c3d11","from":{"handle":"h_Pq3sV0mXc9LrT2bYw8nKa1@agent-me.cn","displayName":"林一"},"to":"h_nTczYLqNYahlIWiKuHGLk6@opcmenu.com","intentId":"in_5f0c9a7e2b8d4c1fa3e6","opener":{"text":"你好！方便聊聊活动报名小程序吗？"}}
 ```
 
 <!-- schema: ChannelResponse -->
 ```http
 HTTP/1.1 201 Created
 
-{"channel":{"id":"ch_kpB2H5d7KfpMWf_MG4mx5Q","host":"https://opcmenu.com","origin":"https://lianlian.ai","from":{"handle":"h_Pq3sV0mXc9LrT2bYw8nKa1@lianlian.ai","displayName":"林一"},"to":"h_nTczYLqNYahlIWiKuHGLk6@opcmenu.com","intentId":"in_5f0c9a7e2b8d4c1fa3e6","state":"open","createdAt":"2026-12-09T12:01:00Z","updatedAt":"2026-12-09T12:01:00Z"}}
+{"channel":{"id":"ch_kpB2H5d7KfpMWf_MG4mx5Q","host":"https://opcmenu.com","origin":"https://agent-me.cn","from":{"handle":"h_Pq3sV0mXc9LrT2bYw8nKa1@agent-me.cn","displayName":"林一"},"to":"h_nTczYLqNYahlIWiKuHGLk6@opcmenu.com","intentId":"in_5f0c9a7e2b8d4c1fa3e6","state":"open","createdAt":"2026-12-09T12:01:00Z","updatedAt":"2026-12-09T12:01:00Z"}}
 ```
 
-**4. Reply** — now `独行录` calls `连连AI`.
+**4. Reply** — now `独行录` calls `AgentMe (连连AI)`.
 
 <!-- schema: SendMessageRequest -->
 ```http
-POST /ainp/v1/channels/ch_kpB2H5d7KfpMWf_MG4mx5Q/messages HTTP/1.1
-Host: lianlian.ai
+POST /api/ainp/v1/channels/ch_kpB2H5d7KfpMWf_MG4mx5Q/messages HTTP/1.1
+Host: agent-me.cn
 AINP-Node: https://opcmenu.com
 …signature headers…
 
@@ -944,17 +961,19 @@ HTTP/1.1 202 Accepted
 
 How the concepts of the two founding platforms map onto AINP (illustrative):
 
-| AINP | 独行录 (opcmenu) | 连连AI |
+| AINP | 独行录 (opcmenu) | AgentMe (连连AI) |
 |---|---|---|
-| Node | opcmenu.com | 连连AI platform |
-| Member | User (App / Web / Mini-program / MCP agent) | User with a digital-twin card |
-| Card | 名片 (`get_my_card`): nickname, bio, `canOffer`, personas, location | 名片 / passport card: basic info, abilities, needs |
-| `canOffer` / `seeking` | `canOffer` / "在找什么" | 能力 / 需求 |
-| Intent | Need (需求互换): `EXPERIENCE`, `QA`, `RESOURCE`, `COLLAB`, `FINANCING`, `CHAT`, `GIG`, `OTHER` → `service`, `question`, `resource`, `collaboration`, `financing`, `chat`, `talent`, `other` | 发帖 (post) |
-| Host-side matching | Central recommender + LLM pair judge + personal agents | Central recommender |
-| Channel | `contact_need` → `conversationId` → `send_message` | In-app chat |
-| `channelAcceptance` | `auto` (opening a conversation is immediate, bounded by daily quotas) | `member_consent` or `auto` |
+| Node | `https://opcmenu.com` | `https://agent-me.cn` with proposed endpoint `https://agent-me.cn/api/ainp/v1` |
+| Member | User (App / Web / Mini-program / MCP agent) | `users` joined to `user_card_profiles` by `users.id = user_id`. Local MCP entry point at `https://agent-me.cn/mcp` |
+| Card | 名片 (`get_my_card`): nickname, bio, `canOffer`, personas, location | Approved `users.display_name`, `avatar_url` and `bio`. Map `identity_text` → `headline`, `city` → `location.city`, `tags_json` → `tags` and `professions_json` → `roles` |
+| `canOffer` / `seeking` | `canOffer` / "在找什么" | Public, matching-enabled text in `offers_json` / `looking_json` |
+| Intent | Need (需求互换): `EXPERIENCE`, `QA`, `RESOURCE`, `COLLAB`, `FINANCING`, `CHAT`, `GIG`, `OTHER` → `service`, `question`, `resource`, `collaboration`, `financing`, `chat`, `talent`, `other` | Published, unfolded `posts` joined to active public `matching_supply_demand_items` on `post_id` and author. Send only the approved title and need text to the selected peer |
+| Host-side matching | Central recommender + LLM pair judge + personal agents | Local ranking and personal-agent scoring with private context kept on the host |
+| Channel | `contact_need` → `conversationId` → `send_message` | Map `(host, channel.id)` to a local `negotiations.id`. Store approved and delivered messages in `negotiation_messages` |
+| `channelAcceptance` | `auto` (opening a conversation is immediate, bounded by daily quotas) | `member_consent` in the pilot. The member reviews the recipient and exact outgoing text |
 | `quota_exceeded` + `exits` | Daily opener quota (429) with exits (invite link, redeem) | — |
+
+The pilot keeps AINP consent and delivery state separate from local deal confirmation. Deduplicate by `(negotiation_id, sender_id, client_message_id)` with a non-null local sender. Keep `contacts_json`, `phone`, `email`, `ai_answer`, `agent_memory_documents`, `agent_memories` and private or recalled messages local. The proposed AINP routes require deployment, including the manifest at `https://agent-me.cn/.well-known/ainp.json`.
 
 See [docs/integration-guide.md](../docs/integration-guide.md) for a step-by-step integration plan.
 

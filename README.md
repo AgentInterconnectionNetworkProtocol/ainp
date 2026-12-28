@@ -65,10 +65,17 @@ Start at the root of this checkout or extracted archive. Use [Node.js 22.18](htt
 ```bash
 cd reference/typescript
 node examples/demo.ts        # three platforms, one network
+node examples/pilot-interop.ts --local  # bilateral Basic pilot, JSON report
 node --test --test-concurrency=1 "test/**/*.test.ts"
 ```
 
-The demo starts three local nodes, 独行录, 连连AI and a small OPC community. Follow both directions of the first chat, then see an investor accept a pending invitation. The run checks that an unrelated platform cannot reuse a handle and that withdrawing a need removes the post while keeping the conversation. All three listeners close when the demo ends.
+The demo starts three local nodes, 独行录, AgentMe (连连AI) and a small OPC community. Follow both directions of the first chat, then see an investor accept a pending invitation. The run checks that an unrelated platform cannot reuse a handle and that withdrawing a need removes the post while keeping the conversation. All three listeners close when the demo ends.
+
+The [Basic pilot](reference/typescript/README.md#stage-1-pilot) uses opt-in synthetic members, allowlisted peers and explicit invitation acceptance in both directions. It checks the inbox after lost receipts, concurrent closure, withdrawal and private-field filtering.
+
+### Connect another implementation
+
+Run `node examples/sandbox.ts --local` in `reference/typescript` to keep a synthetic Basic host listening on loopback. Any implementation can start from its public `/.well-known/ainp.json`. Resolve each API against the advertised `endpoint` and use the profiles returned by the handshake. The [test host guide](docs/sandbox.zh-CN.md) covers scripted recipients, callbacks, an independent Python peer and a separate HTTPS test deployment. No founding-platform account or database is required.
 
 ### Use it from your AI agent (MCP)
 
@@ -136,12 +143,12 @@ AINP was initiated in December 2026 by two platforms building people-matching ne
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/images/logos/duxinglu.svg" height="56" alt="独行录"><br><b>独行录 · opcmenu.com</b><br>The discovery network for one-person companies</td>
-    <td align="center" width="50%"><img src="docs/images/logos/lianlian-ai.png" height="56" alt="连连AI"><br><b>连连AI</b><br>Connecting founders, OPCs and investors</td>
+    <td align="center" width="50%"><img src="docs/images/logos/duxinglu.svg" height="56" alt="独行录"><br><b>独行录 · <a href="https://opcmenu.com">opcmenu.com</a></b><br>The discovery network for one-person companies</td>
+    <td align="center" width="50%"><img src="docs/images/logos/agentme.png" height="56" alt="AgentMe (连连AI)"><br><b>AgentMe (连连AI) · <a href="https://agent-me.cn">agent-me.cn</a></b><br>Connecting founders, OPCs and investors</td>
   </tr>
 </table>
 
-Founding meeting participants: **Lawrence** (独行录), **杨翰钦** (连连AI), **安凯凯** (连连AI), **戴桁宇** (连连AI). See the [meeting notes](docs/meetings/2026-12-founding-meeting.zh-CN.md).
+Founding meeting participants: **Lawrence** (独行录), **杨翰钦**, **安凯凯** and **戴桁宇** from AgentMe (连连AI). See the [meeting notes](docs/meetings/2026-12-founding-meeting.zh-CN.md).
 
 AINP is a neutral, open protocol. The [governance proposal](GOVERNANCE.md) gives all implementers the same standing.
 

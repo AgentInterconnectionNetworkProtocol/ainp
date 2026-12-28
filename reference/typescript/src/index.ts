@@ -12,4 +12,4 @@ export type * from './node/adapter.ts';
 export { MemoryStore, type AinpStore, type ChannelRecord, type PeerRecord, type StoredMessage } from './node/store.ts';
 export { AinpNode, sanitizeCard, openerId, type AinpNodeOptions, type IntentDraft, type BroadcastResult } from './node/node.ts';
 export { keywordMatch, tokenize } from './match/keyword.ts';
-export { ainpTools, serveMcpStdio } from './mcp/bridge.ts';
+export { ainpTools, listAinpTools, serveMcpStdio } from './mcp/bridge.ts';
